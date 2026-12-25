@@ -31,7 +31,7 @@
 <body id="page-body" class="min-h-screen bg-gradient-to-b from-indigo-950 via-slate-950 to-black text-slate-100 p-6 transition-colors duration-500">
   <canvas id="confetti-canvas" class="pointer-events-none fixed inset-0 z-50 hidden"></canvas>
 
-  <div class="max-w-4xl mx-auto space-y-6">
+  <div class="max-w-4xl mx-auto space-y-5">
     <header id="room-header" class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
       <div>
         <a href="/" class="text-xs uppercase tracking-widest text-slate-400 hover:text-slate-200">← WishSky 2027</a>
@@ -40,6 +40,25 @@
       </div>
       <div id="countdown" class="rounded-xl bg-slate-900/90 border border-slate-800 px-4 py-2 font-mono text-sm"></div>
     </header>
+
+    <!-- One-tap Share This Room bar -->
+    <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800/80 bg-slate-900/60 px-4 py-2.5 text-xs">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="text-slate-400 shrink-0">Share room:</span>
+        <span id="public-room-url" class="truncate font-mono text-slate-300"></span>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="copy-room-btn" type="button" class="rounded-lg bg-slate-800 px-3 py-1.5 font-medium text-amber-300 hover:bg-slate-700 transition">
+          Copy Link
+        </button>
+        <a id="wa-room-btn" target="_blank" rel="noopener" class="rounded-lg bg-emerald-500/20 border border-emerald-500/40 px-3 py-1.5 font-medium text-emerald-300 hover:bg-emerald-500/30 transition">
+          WhatsApp
+        </a>
+        <a href="/" class="rounded-lg border border-slate-700 px-3 py-1.5 text-slate-300 hover:border-slate-500 hover:text-white transition">
+          Create Yours
+        </a>
+      </div>
+    </div>
 
     <!-- Interactive sky canvas -->
     <section id="sky-stage" class="relative h-[420px] sm:h-[470px] w-full overflow-hidden rounded-3xl border border-slate-800/90 bg-slate-950/60 shadow-2xl">
@@ -67,6 +86,21 @@
       </div>
     </section>
 
+    <!-- Post-submit confirmation + viral CTA -->
+    <div id="submit-banner" class="hidden flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/40 bg-emerald-950/40 px-4 py-3 text-sm">
+      <div class="text-emerald-200">
+        <span class="font-semibold">Wish sealed for 2027!</span> Want your own WishSky?
+      </div>
+      <div class="flex items-center gap-2">
+        <a href="/" class="rounded-lg bg-emerald-400 px-3.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-300 transition">
+          Create your WishSky →
+        </a>
+        <button id="dismiss-banner" type="button" class="rounded-lg px-2 py-1 text-xs text-emerald-300/80 hover:text-emerald-100">
+          Dismiss
+        </button>
+      </div>
+    </div>
+
     <form id="wish-form" class="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 space-y-3">
       <h2 class="font-semibold text-lg">Drop a Sealed 2027 Wish</h2>
       <div class="grid sm:grid-cols-2 gap-3">
@@ -78,6 +112,24 @@
           <option value="heart">Heart</option>
         </select>
       </div>
+
+      <!-- Quick reaction prompts -->
+      <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+        <span class="text-[11px] text-slate-400 mr-1">Starter prompts:</span>
+        <button type="button" data-prompt="My favorite memory of 2026 was " class="prompt-chip rounded-full border border-slate-700 bg-slate-950/80 px-2.5 py-1 text-[11px] text-slate-300 hover:border-amber-400/50 hover:text-amber-200 transition">
+          Favorite 2026 memory
+        </button>
+        <button type="button" data-prompt="One thing I hope for you in 2027: " class="prompt-chip rounded-full border border-slate-700 bg-slate-950/80 px-2.5 py-1 text-[11px] text-slate-300 hover:border-amber-400/50 hover:text-amber-200 transition">
+          2027 hope for you
+        </button>
+        <button type="button" data-prompt="Still cheering for you on " class="prompt-chip rounded-full border border-slate-700 bg-slate-950/80 px-2.5 py-1 text-[11px] text-slate-300 hover:border-amber-400/50 hover:text-amber-200 transition">
+          Cheer-on note
+        </button>
+        <button type="button" data-prompt="Inside joke we're taking into 2027: " class="prompt-chip rounded-full border border-slate-700 bg-slate-950/80 px-2.5 py-1 text-[11px] text-slate-300 hover:border-amber-400/50 hover:text-amber-200 transition">
+          Inside joke
+        </button>
+      </div>
+
       <div>
         <textarea id="message" rows="3" maxlength="500" required placeholder="Write your New Year wish (stays sealed until midnight IST)..." class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm"></textarea>
         <div class="flex justify-end mt-1">
@@ -95,6 +147,19 @@
     const params = new URLSearchParams(location.search);
     const token = params.get("token") || "";
     const iconMap = { lantern: "🏮", star: "⭐", sparkle: "✨", heart: "💛" };
+
+    const publicUrl = `${location.origin}/w/${encodeURIComponent(slug)}`;
+    document.getElementById("public-room-url").textContent = publicUrl;
+    const waText = `Drop a sealed 2027 New Year wish for me! Unlocks at 00:00 IST on Jan 1, 2027: ${publicUrl}`;
+    document.getElementById("wa-room-btn").href = `https://wa.me/?text=${encodeURIComponent(waText)}`;
+
+    const copyRoomBtn = document.getElementById("copy-room-btn");
+    copyRoomBtn.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(publicUrl); } catch {}
+      const prev = copyRoomBtn.textContent;
+      copyRoomBtn.textContent = "Copied!";
+      setTimeout(() => { copyRoomBtn.textContent = prev; }, 1500);
+    });
 
     const THEMES = {
       "sky-lanterns": {
@@ -334,8 +399,29 @@
 
     const messageEl = document.getElementById("message");
     const charCountEl = document.getElementById("char-count");
-    messageEl.addEventListener("input", () => {
+    function syncCharCount() {
       charCountEl.textContent = `${messageEl.value.length} / 500`;
+    }
+    messageEl.addEventListener("input", syncCharCount);
+
+    document.querySelectorAll(".prompt-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const prefix = chip.dataset.prompt || "";
+        if (!messageEl.value.trim()) {
+          messageEl.value = prefix.slice(0, 500);
+        } else if (!messageEl.value.endsWith(" ")) {
+          messageEl.value = `${messageEl.value} ${prefix}`.slice(0, 500);
+        } else {
+          messageEl.value = `${messageEl.value}${prefix}`.slice(0, 500);
+        }
+        syncCharCount();
+        messageEl.focus();
+      });
+    });
+
+    const submitBanner = document.getElementById("submit-banner");
+    document.getElementById("dismiss-banner").addEventListener("click", () => {
+      submitBanner.classList.add("hidden");
     });
 
     const wishForm = document.getElementById("wish-form");
@@ -359,7 +445,8 @@
         const data = await res.json().catch(() => ({}));
         if (!res.ok) return alert(data.detail || "Could not send wish");
         messageEl.value = "";
-        charCountEl.textContent = "0 / 500";
+        syncCharCount();
+        submitBanner.classList.remove("hidden");
         await loadRoom();
       } finally {
         submitBtn.disabled = false;
