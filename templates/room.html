@@ -38,7 +38,12 @@
         <h1 id="heading" class="text-2xl font-bold mt-0.5">Loading...</h1>
         <p id="status" class="text-sm text-amber-300 mt-1"></p>
       </div>
-      <div id="countdown" class="rounded-xl bg-slate-900/90 border border-slate-800 px-4 py-2 font-mono text-sm"></div>
+      <div class="flex items-center gap-2">
+        <button id="sound-toggle" type="button" title="Toggle midnight unlock chime" class="rounded-xl bg-slate-900/90 border border-slate-700 px-3 py-2 text-xs text-slate-300 hover:border-amber-400/50 hover:text-amber-200 transition">
+          🔇 Chime: Off
+        </button>
+        <div id="countdown" class="rounded-xl bg-slate-900/90 border border-slate-800 px-4 py-2 font-mono text-sm"></div>
+      </div>
     </header>
 
     <!-- One-tap Share This Room bar -->
@@ -60,6 +65,20 @@
       </div>
     </div>
 
+    <!-- Owner filter/sort bar (shown once unlocked for owner) -->
+    <div id="owner-controls" class="hidden flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800/90 bg-slate-900/75 px-4 py-2.5 text-xs">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button type="button" data-sort="oldest" class="sort-btn rounded-lg bg-amber-400 text-slate-950 font-semibold px-2.5 py-1">Oldest</button>
+        <button type="button" data-sort="newest" class="sort-btn rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 px-2.5 py-1">Newest</button>
+        <button type="button" id="anon-filter-btn" class="rounded-lg border border-slate-700 bg-slate-950/70 text-slate-300 hover:border-amber-400/50 px-2.5 py-1">
+          Anonymous only
+        </button>
+      </div>
+      <div class="flex items-center gap-2 flex-1 min-w-[180px] max-w-xs justify-end">
+        <input id="wish-search" type="search" placeholder="Search wishes or names..." class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-amber-400/60" />
+      </div>
+    </div>
+
     <!-- Interactive sky canvas -->
     <section id="sky-stage" class="relative h-[420px] sm:h-[470px] w-full overflow-hidden rounded-3xl border border-slate-800/90 bg-slate-950/60 shadow-2xl">
       <div id="sky-empty" class="absolute inset-0 flex items-center justify-center text-sm text-slate-400 px-6 text-center">
@@ -70,14 +89,17 @@
       <!-- Inspect popover -->
       <div id="wish-popover" class="hidden absolute bottom-4 left-1/2 -translate-x-1/2 z-30 w-[92%] max-w-md rounded-2xl border border-slate-700 bg-slate-900/95 backdrop-blur p-4 shadow-2xl space-y-2">
         <div class="flex items-center justify-between gap-3">
-          <div class="flex items-center gap-2">
-            <span id="pop-icon" class="text-2xl">🏮</span>
-            <div>
-              <div id="pop-sender" class="text-sm font-semibold text-slate-100"></div>
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="pop-icon" class="text-2xl shrink-0">🏮</span>
+            <div class="min-w-0">
+              <div id="pop-sender" class="text-sm font-semibold text-slate-100 truncate"></div>
               <div id="pop-time" class="text-[11px] text-slate-400"></div>
             </div>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="pop-save-card" type="button" class="hidden rounded bg-amber-400/20 border border-amber-400/40 px-2.5 py-1 text-xs text-amber-200 hover:bg-amber-400/30">
+              Save Card
+            </button>
             <button id="pop-delete" type="button" class="hidden rounded bg-rose-950/90 px-2.5 py-1 text-xs text-rose-300 hover:bg-rose-900">Delete</button>
             <button id="pop-close" type="button" class="rounded bg-slate-800 px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-700">Close</button>
           </div>
@@ -197,7 +219,46 @@
     let retryTimer = null;
     let latestWishes = [];
     let latestIsOwner = false;
+    let latestIsUnlocked = false;
+    let latestOwnerName = "";
+    let activeThemeObj = THEMES["sky-lanterns"];
     let selectedWishId = null;
+
+    let sortMode = "oldest";
+    let anonOnly = false;
+    let searchQuery = "";
+    let soundEnabled = false;
+
+    const soundToggleBtn = document.getElementById("sound-toggle");
+    soundToggleBtn.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      soundToggleBtn.textContent = soundEnabled ? "🔊 Chime: On" : "🔇 Chime: Off";
+      if (soundEnabled) playUnlockChime();
+    });
+
+    function playUnlockChime() {
+      if (!soundEnabled) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.value = freq;
+          const t0 = ctx.currentTime + idx * 0.11;
+          gain.gain.setValueAtTime(0.0001, t0);
+          gain.gain.exponentialRampToValueAtTime(0.08, t0 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.45);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t0);
+          osc.stop(t0 + 0.5);
+        });
+      } catch {}
+    }
 
     function hashCoord(str, salt) {
       let h = salt;
@@ -227,12 +288,178 @@
 
     function applyTheme(themeName) {
       const t = THEMES[themeName] || THEMES["sky-lanterns"];
+      activeThemeObj = t;
       document.getElementById("page-body").className = t.body;
       document.getElementById("room-header").className = t.header;
       document.getElementById("status").className = t.status;
       document.getElementById("sky-stage").className = t.stage;
       document.getElementById("submit-btn").className = t.button;
       return t;
+    }
+
+    function getFilteredWishes() {
+      let list = [...latestWishes];
+      if (latestIsUnlocked && latestIsOwner) {
+        if (anonOnly) {
+          list = list.filter((w) => (w.sender_name || "Anonymous").trim().toLowerCase() === "anonymous");
+        }
+        const q = searchQuery.trim().toLowerCase();
+        if (q) {
+          list = list.filter(
+            (w) =>
+              (w.sender_name || "").toLowerCase().includes(q) ||
+              (w.message || "").toLowerCase().includes(q)
+          );
+        }
+        if (sortMode === "newest") {
+          list.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+        } else {
+          list.sort((a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0));
+        }
+      }
+      return list;
+    }
+
+    function renderSky() {
+      const emptyEl = document.getElementById("sky-empty");
+      const layer = document.getElementById("sky-layer");
+      const visible = getFilteredWishes();
+      layer.innerHTML = "";
+
+      if (!visible.length) {
+        emptyEl.textContent = latestWishes.length
+          ? "No wishes match your current filter."
+          : "No wishes in the sky yet. Drop the first sealed note below.";
+        emptyEl.classList.remove("hidden");
+        return;
+      }
+      emptyEl.classList.add("hidden");
+
+      visible.forEach((w, idx) => {
+        const pos = computeSkyPosition(w, idx, visible.length);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = activeThemeObj.marker;
+        btn.style.left = `${pos.left}%`;
+        btn.style.top = `${pos.top}%`;
+        btn.style.animationDelay = `${pos.delay}s`;
+        btn.title = w.message ? "Tap to read wish" : "Sealed wish — tap to inspect";
+
+        const iconSpan = document.createElement("span");
+        iconSpan.className = "text-2xl leading-none";
+        iconSpan.textContent = iconMap[w.icon_type] || "🏮";
+
+        const nameSpan = document.createElement("span");
+        nameSpan.className = activeThemeObj.name;
+        nameSpan.textContent = w.sender_name || "Anonymous";
+
+        btn.append(iconSpan, nameSpan);
+
+        if (latestIsOwner) {
+          const del = document.createElement("span");
+          del.textContent = "✕";
+          del.title = "Remove wish";
+          del.className = "absolute -top-2 -right-2 rounded-full bg-rose-950 border border-rose-500/40 px-1.5 py-0.5 text-[10px] text-rose-200 hover:bg-rose-800";
+          del.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            deleteWish(w.id);
+          });
+          btn.appendChild(del);
+        }
+
+        btn.addEventListener("click", () => openPopover(w));
+        layer.appendChild(btn);
+      });
+    }
+
+    function downloadWishCard(wish) {
+      if (!wish || !wish.message) return;
+      const W = 1080;
+      const H = 1920;
+      const canvas = document.createElement("canvas");
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext("2d");
+
+      const grad = ctx.createLinearGradient(0, 0, W, H);
+      grad.addColorStop(0, "#090d1f");
+      grad.addColorStop(0.55, "#1e1b4b");
+      grad.addColorStop(1, "#451a03");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Soft ambient glow
+      const glow = ctx.createRadialGradient(W * 0.5, H * 0.25, 40, W * 0.5, H * 0.25, 420);
+      glow.addColorStop(0, "rgba(251, 191, 36, 0.22)");
+      glow.addColorStop(1, "rgba(251, 191, 36, 0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, W, H);
+
+      // Card container
+      ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.35)";
+      ctx.lineWidth = 3;
+      const padX = 84;
+      const cardY = 430;
+      const cardW = W - padX * 2;
+      const cardH = 1020;
+      ctx.beginPath();
+      ctx.roundRect(padX, cardY, cardW, cardH, 48);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#fbbf24";
+      ctx.font = "700 34px system-ui, -apple-system, sans-serif";
+      ctx.fillText("WISHSKY 2027", W / 2, 270);
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "500 38px system-ui, -apple-system, sans-serif";
+      ctx.fillText(`For ${latestOwnerName || slug}`, W / 2, 338);
+
+      // Icon
+      ctx.font = "96px system-ui, -apple-system, sans-serif";
+      ctx.fillText(iconMap[wish.icon_type] || "🏮", W / 2, cardY + 145);
+
+      // Wrapped wish text
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "600 46px system-ui, -apple-system, sans-serif";
+      const maxTextW = cardW - 140;
+      const words = wish.message.split(/\s+/);
+      const lines = [];
+      let current = "";
+      for (const word of words) {
+        const test = current ? `${current} ${word}` : word;
+        if (ctx.measureText(test).width > maxTextW && current) {
+          lines.push(current);
+          current = word;
+        } else {
+          current = test;
+        }
+      }
+      if (current) lines.push(current);
+
+      const lineHeight = 64;
+      const visibleLines = lines.slice(0, 9);
+      let textY = cardY + 280 + Math.max(0, (7 - visibleLines.length) * 20);
+      for (const line of visibleLines) {
+        ctx.fillText(line, W / 2, textY);
+        textY += lineHeight;
+      }
+
+      // Footer attribution
+      ctx.fillStyle = "#fbbf24";
+      ctx.font = "600 36px system-ui, -apple-system, sans-serif";
+      ctx.fillText(`— ${wish.sender_name || "Anonymous"}`, W / 2, cardY + cardH - 130);
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "400 28px system-ui, -apple-system, sans-serif";
+      ctx.fillText("Unlocked Jan 1, 2027 • wishsky-2027.onrender.com", W / 2, H - 150);
+
+      const link = document.createElement("a");
+      link.download = `wishsky-2027-${(wish.sender_name || "anonymous").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
     }
 
     function closePopover() {
@@ -250,8 +477,11 @@
       document.getElementById("pop-message").textContent = wish.message
         ? wish.message
         : "Sealed until 00:00 IST on January 1, 2027.";
-      const delBtn = document.getElementById("pop-delete");
-      delBtn.classList.toggle("hidden", !latestIsOwner);
+      document.getElementById("pop-delete").classList.toggle("hidden", !latestIsOwner);
+      document.getElementById("pop-save-card").classList.toggle(
+        "hidden",
+        !(latestIsUnlocked && latestIsOwner && wish.message)
+      );
       document.getElementById("wish-popover").classList.remove("hidden");
     }
 
@@ -320,14 +550,17 @@
         return;
       }
 
-      const activeTheme = applyTheme(data.theme);
+      applyTheme(data.theme);
       unlockAt = new Date(data.unlock_at);
+      latestOwnerName = data.owner_name || "";
       latestWishes = data.wishes || [];
       latestIsOwner = Boolean(data.is_owner);
-      const unlockedForOwner = Boolean(data.is_unlocked && data.is_owner);
+      latestIsUnlocked = Boolean(data.is_unlocked);
+      const unlockedForOwner = latestIsUnlocked && latestIsOwner;
 
       if (unlockedForOwner && !wasUnlockedForOwner) {
         launchConfetti();
+        playUnlockChime();
         if (retryTimer) {
           clearInterval(retryTimer);
           retryTimer = null;
@@ -335,57 +568,13 @@
       }
       wasUnlockedForOwner = unlockedForOwner;
 
-      document.getElementById("heading").textContent = `${data.owner_name}'s 2027 WishSky`;
+      document.getElementById("owner-controls").classList.toggle("hidden", !unlockedForOwner);
+      document.getElementById("heading").textContent = `${latestOwnerName}'s 2027 WishSky`;
       document.getElementById("status").textContent = unlockedForOwner
-        ? "Unlocked for owner — tap any wish to read."
+        ? "Unlocked for owner — tap any wish to read or save a story card."
         : `Sealed until Jan 1, 2027 00:00 IST • ${latestWishes.length} wishes in the sky`;
 
-      const emptyEl = document.getElementById("sky-empty");
-      const layer = document.getElementById("sky-layer");
-      layer.innerHTML = "";
-
-      if (!latestWishes.length) {
-        emptyEl.classList.remove("hidden");
-        closePopover();
-        return;
-      }
-      emptyEl.classList.add("hidden");
-
-      latestWishes.forEach((w, idx) => {
-        const pos = computeSkyPosition(w, idx, latestWishes.length);
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = activeTheme.marker;
-        btn.style.left = `${pos.left}%`;
-        btn.style.top = `${pos.top}%`;
-        btn.style.animationDelay = `${pos.delay}s`;
-        btn.title = w.message ? "Tap to read wish" : "Sealed wish — tap to inspect";
-
-        const iconSpan = document.createElement("span");
-        iconSpan.className = "text-2xl leading-none";
-        iconSpan.textContent = iconMap[w.icon_type] || "🏮";
-
-        const nameSpan = document.createElement("span");
-        nameSpan.className = activeTheme.name;
-        nameSpan.textContent = w.sender_name || "Anonymous";
-
-        btn.append(iconSpan, nameSpan);
-
-        if (latestIsOwner) {
-          const del = document.createElement("span");
-          del.textContent = "✕";
-          del.title = "Remove wish";
-          del.className = "absolute -top-2 -right-2 rounded-full bg-rose-950 border border-rose-500/40 px-1.5 py-0.5 text-[10px] text-rose-200 hover:bg-rose-800";
-          del.addEventListener("click", (ev) => {
-            ev.stopPropagation();
-            deleteWish(w.id);
-          });
-          btn.appendChild(del);
-        }
-
-        btn.addEventListener("click", () => openPopover(w));
-        layer.appendChild(btn);
-      });
+      renderSky();
 
       if (selectedWishId) {
         const stillThere = latestWishes.find((x) => x.id === selectedWishId);
@@ -394,8 +583,39 @@
       }
     }
 
+    document.querySelectorAll(".sort-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        sortMode = btn.dataset.sort;
+        document.querySelectorAll(".sort-btn").forEach((b) => {
+          const active = b.dataset.sort === sortMode;
+          b.className = active
+            ? "sort-btn rounded-lg bg-amber-400 text-slate-950 font-semibold px-2.5 py-1"
+            : "sort-btn rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 px-2.5 py-1";
+        });
+        renderSky();
+      });
+    });
+
+    const anonBtn = document.getElementById("anon-filter-btn");
+    anonBtn.addEventListener("click", () => {
+      anonOnly = !anonOnly;
+      anonBtn.className = anonOnly
+        ? "rounded-lg border border-amber-400 bg-amber-400/20 text-amber-200 font-semibold px-2.5 py-1"
+        : "rounded-lg border border-slate-700 bg-slate-950/70 text-slate-300 hover:border-amber-400/50 px-2.5 py-1";
+      renderSky();
+    });
+
+    document.getElementById("wish-search").addEventListener("input", (e) => {
+      searchQuery = e.target.value;
+      renderSky();
+    });
+
     document.getElementById("pop-close").addEventListener("click", closePopover);
     document.getElementById("pop-delete").addEventListener("click", () => deleteWish(selectedWishId));
+    document.getElementById("pop-save-card").addEventListener("click", () => {
+      const wish = latestWishes.find((x) => x.id === selectedWishId);
+      if (wish) downloadWishCard(wish);
+    });
 
     const messageEl = document.getElementById("message");
     const charCountEl = document.getElementById("char-count");
