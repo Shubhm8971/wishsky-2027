@@ -2,13 +2,15 @@ import os
 import re
 import secrets
 import sqlite3
+import time
+from collections import defaultdict, deque
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal, Optional
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 
@@ -18,8 +20,35 @@ BASE_DIR = Path(__file__).resolve().parent
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 SQLITE_PATH = BASE_DIR / "wishsky_local.db"
 
+RATE_LIMIT_MAX_WISHES = int(os.getenv("WISH_RATE_LIMIT_MAX", "5"))
+RATE_LIMIT_WINDOW_SEC = int(os.getenv("WISH_RATE_LIMIT_WINDOW", "60"))
+_wish_rate_buckets: dict[tuple[str, str], deque[float]] = defaultdict(deque)
+
 app = FastAPI(title="WishSky 2027")
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+
+
+def get_client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for", "").strip()
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def enforce_wish_rate_limit(slug: str, client_ip: str) -> Optional[int]:
+    now = time.monotonic()
+    key = (client_ip, slug)
+    bucket = _wish_rate_buckets[key]
+
+    while bucket and now - bucket[0] >= RATE_LIMIT_WINDOW_SEC:
+        bucket.popleft()
+
+    if len(bucket) >= RATE_LIMIT_MAX_WISHES:
+        retry_after = max(1, int(RATE_LIMIT_WINDOW_SEC - (now - bucket[0])) + 1)
+        return retry_after
+
+    bucket.append(now)
+    return None
 
 
 def get_pg_conn():
@@ -55,6 +84,12 @@ def init_db():
                         message text not null,
                         created_at timestamptz default now()
                     );
+                    """
+                )
+                cur.execute(
+                    """
+                    create index if not exists idx_wishes_room_created
+                    on wishes (room_id, created_at);
                     """
                 )
     else:
@@ -109,6 +144,14 @@ def parse_unlock_dt(value: str) -> datetime:
     return dt
 
 
+@app.get("/health")
+def health():
+    return {
+        "status": "ok",
+        "db": "postgres" if DATABASE_URL else "sqlite",
+    }
+
+
 @app.get("/", response_class=HTMLResponse)
 def home(request: Request):
     return templates.TemplateResponse(request, "index.html", {})
@@ -126,7 +169,7 @@ def create_room(payload: CreateRoomRequest):
     admin_token = secrets.token_hex(16)
     unlock_at = "2027-01-01T00:00:00+05:30"
     now_iso = datetime.now(timezone.utc).isoformat()
-    owner_clean = payload.owner_name.strip()
+    owner_clean = re.sub(r"\s+", " ", payload.owner_name.strip())
 
     if DATABASE_URL:
         with get_pg_conn() as conn:
@@ -265,8 +308,16 @@ def get_room(slug: str, token: Optional[str] = Query(default=None)):
 
 
 @app.post("/api/rooms/{slug}/wishes", status_code=201)
-def create_wish(slug: str, payload: CreateWishRequest):
-    sender = (payload.sender_name or "").strip()[:30] or "Anonymous"
+def create_wish(slug: str, payload: CreateWishRequest, request: Request):
+    retry_after = enforce_wish_rate_limit(slug, get_client_ip(request))
+    if retry_after is not None:
+        return JSONResponse(
+            status_code=429,
+            content={"detail": f"Too many wishes sent. Try again in {retry_after}s."},
+            headers={"Retry-After": str(retry_after)},
+        )
+
+    sender = re.sub(r"\s+", " ", (payload.sender_name or "").strip())[:30] or "Anonymous"
     message = payload.message.strip()
     if not message:
         raise HTTPException(status_code=400, detail="Message cannot be empty")
