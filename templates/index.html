@@ -32,14 +32,24 @@
       </button>
     </form>
 
-    <div id="result" class="hidden rounded-xl border border-emerald-500/40 bg-emerald-950/30 p-4 space-y-2 text-sm">
+    <div id="result" class="hidden rounded-xl border border-emerald-500/40 bg-emerald-950/30 p-4 space-y-3 text-sm">
       <p class="font-semibold text-emerald-300">Room Ready!</p>
-      <div>
-        <span class="text-slate-400">Share with friends:</span>
+      <div class="space-y-1">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-slate-400">Share with friends:</span>
+          <button type="button" data-copy-target="share-link" class="copy-btn rounded bg-slate-800 px-2.5 py-1 text-xs text-amber-300 hover:bg-slate-700">
+            Copy
+          </button>
+        </div>
         <a id="share-link" class="block text-amber-300 underline break-all"></a>
       </div>
-      <div>
-        <span class="text-slate-400">Your private unlock link (save this):</span>
+      <div class="space-y-1">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-slate-400">Your private unlock link (save this):</span>
+          <button type="button" data-copy-target="owner-link" class="copy-btn rounded bg-slate-800 px-2.5 py-1 text-xs text-sky-300 hover:bg-slate-700">
+            Copy
+          </button>
+        </div>
         <a id="owner-link" class="block text-sky-300 underline break-all"></a>
       </div>
     </div>
@@ -68,6 +78,27 @@
       ownerEl.href = ownerUrl;
       ownerEl.textContent = ownerUrl;
       document.getElementById("result").classList.remove("hidden");
+    });
+
+    document.querySelectorAll(".copy-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const target = document.getElementById(btn.dataset.copyTarget);
+        const text = target?.href || target?.textContent || "";
+        if (!text) return;
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {
+          const input = document.createElement("input");
+          input.value = text;
+          document.body.appendChild(input);
+          input.select();
+          document.execCommand("copy");
+          input.remove();
+        }
+        const prev = btn.textContent;
+        btn.textContent = "Copied!";
+        setTimeout(() => { btn.textContent = prev; }, 1500);
+      });
     });
   </script>
 </body>

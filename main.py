@@ -299,3 +299,47 @@ def create_wish(slug: str, payload: CreateWishRequest):
         conn.close()
 
     return {"ok": True}
+
+
+@app.delete("/api/rooms/{slug}/wishes/{wish_id}")
+def delete_wish(slug: str, wish_id: str, token: Optional[str] = Query(default=None)):
+    if not token:
+        raise HTTPException(status_code=401, detail="Owner token required")
+
+    if DATABASE_URL:
+        with get_pg_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("select id, admin_token from rooms where slug = %s", (slug,))
+                room = cur.fetchone()
+                if not room:
+                    raise HTTPException(status_code=404, detail="Room not found")
+                room_id, admin_token = room
+                if token != admin_token:
+                    raise HTTPException(status_code=403, detail="Invalid owner token")
+                cur.execute(
+                    "delete from wishes where id::text = %s and room_id = %s returning id",
+                    (wish_id, room_id),
+                )
+                deleted = cur.fetchone()
+                if not deleted:
+                    raise HTTPException(status_code=404, detail="Wish not found")
+    else:
+        conn = sqlite3.connect(SQLITE_PATH)
+        cur = conn.cursor()
+        cur.execute("select id, admin_token from rooms where slug = ?", (slug,))
+        room = cur.fetchone()
+        if not room:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Room not found")
+        room_id, admin_token = room
+        if token != admin_token:
+            conn.close()
+            raise HTTPException(status_code=403, detail="Invalid owner token")
+        cur.execute("delete from wishes where id = ? and room_id = ?", (wish_id, room_id))
+        if cur.rowcount == 0:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Wish not found")
+        conn.commit()
+        conn.close()
+
+    return {"deleted": True}
