@@ -4,6 +4,7 @@ import secrets
 import sqlite3
 import time
 from collections import defaultdict, deque
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal, Optional
@@ -25,9 +26,52 @@ SQLITE_PATH = BASE_DIR / "wishsky_local.db"
 
 RATE_LIMIT_MAX_WISHES = int(os.getenv("WISH_RATE_LIMIT_MAX", "5"))
 RATE_LIMIT_WINDOW_SEC = int(os.getenv("WISH_RATE_LIMIT_WINDOW", "60"))
+RATE_LIMIT_SHARED_DB = os.getenv("WISH_RATE_LIMIT_SHARED_DB", "").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+}
 _wish_rate_buckets: dict[tuple[str, str], deque[float]] = defaultdict(deque)
 
-app = FastAPI(title="WishSky 2027")
+_pg_pool = None
+_pg_pool_disabled = False
+
+
+def get_pg_pool():
+    global _pg_pool, _pg_pool_disabled
+    if not DATABASE_URL or _pg_pool_disabled:
+        return None
+    if _pg_pool is None:
+        try:
+            from psycopg_pool import ConnectionPool
+
+            _pg_pool = ConnectionPool(
+                conninfo=DATABASE_URL,
+                min_size=1,
+                max_size=int(os.getenv("PG_POOL_MAX", "8")),
+                kwargs={"autocommit": True},
+                open=True,
+            )
+        except Exception:
+            _pg_pool_disabled = True
+            return None
+    return _pg_pool
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    init_db()
+    yield
+    global _pg_pool
+    if _pg_pool is not None:
+        try:
+            _pg_pool.close()
+        except Exception:
+            pass
+        _pg_pool = None
+
+
+app = FastAPI(title="WishSky 2027", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
@@ -39,7 +83,7 @@ def get_client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
-def enforce_wish_rate_limit(slug: str, client_ip: str) -> Optional[int]:
+def _enforce_memory_rate_limit(slug: str, client_ip: str) -> Optional[int]:
     now = time.monotonic()
     key = (client_ip, slug)
     bucket = _wish_rate_buckets[key]
@@ -55,6 +99,32 @@ def enforce_wish_rate_limit(slug: str, client_ip: str) -> Optional[int]:
     return None
 
 
+def enforce_wish_rate_limit(slug: str, client_ip: str) -> Optional[int]:
+    if RATE_LIMIT_SHARED_DB and DATABASE_URL:
+        try:
+            bucket_epoch = int(time.time() // RATE_LIMIT_WINDOW_SEC)
+            retry_after = RATE_LIMIT_WINDOW_SEC - (int(time.time()) % RATE_LIMIT_WINDOW_SEC)
+            with pg_connection() as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        insert into wish_rate_limits (bucket_key, window_epoch, hits)
+                        values (%s, %s, 1)
+                        on conflict (bucket_key, window_epoch)
+                        do update set hits = wish_rate_limits.hits + 1
+                        returning hits
+                        """,
+                        (f"{client_ip}:{slug}", bucket_epoch),
+                    )
+                    row = cur.fetchone()
+                    if row and int(row[0]) > RATE_LIMIT_MAX_WISHES:
+                        return max(1, retry_after)
+            return None
+        except Exception:
+            pass
+    return _enforce_memory_rate_limit(slug, client_ip)
+
+
 def build_og_image_url(request: Request) -> str:
     base_url = str(request.base_url).rstrip("/")
     proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
@@ -63,15 +133,34 @@ def build_og_image_url(request: Request) -> str:
     return f"{base_url}/static/og-wishsky.png"
 
 
-def get_pg_conn():
+class _PooledConnCtx:
+    def __init__(self, pool, conn):
+        self._pool = pool
+        self._conn = conn
+
+    def __enter__(self):
+        return self._conn
+
+    def __exit__(self, exc_type, exc, tb):
+        if self._pool is not None:
+            self._pool.putconn(self._conn)
+        else:
+            self._conn.close()
+
+
+def pg_connection():
+    pool = get_pg_pool()
+    if pool is not None:
+        return _PooledConnCtx(pool, pool.getconn())
     import psycopg
 
-    return psycopg.connect(DATABASE_URL, autocommit=True)
+    conn = psycopg.connect(DATABASE_URL, autocommit=True)
+    return _PooledConnCtx(None, conn)
 
 
 def init_db():
     if DATABASE_URL:
-        with get_pg_conn() as conn:
+        with pg_connection() as conn:
             with conn.cursor() as cur:
                 cur.execute(
                     """
@@ -104,6 +193,17 @@ def init_db():
                     on wishes (room_id, created_at);
                     """
                 )
+                if RATE_LIMIT_SHARED_DB:
+                    cur.execute(
+                        """
+                        create table if not exists wish_rate_limits (
+                            bucket_key text not null,
+                            window_epoch bigint not null,
+                            hits int not null default 1,
+                            primary key (bucket_key, window_epoch)
+                        );
+                        """
+                    )
     else:
         conn = sqlite3.connect(SQLITE_PATH)
         conn.execute(
@@ -133,9 +233,6 @@ def init_db():
         )
         conn.commit()
         conn.close()
-
-
-init_db()
 
 
 class CreateRoomRequest(BaseModel):
@@ -171,6 +268,7 @@ def health():
     return {
         "status": "ok",
         "db": "postgres" if DATABASE_URL else "sqlite",
+        "pool": "active" if get_pg_pool() is not None else "direct_or_sqlite",
     }
 
 
@@ -209,7 +307,7 @@ def create_room(payload: CreateRoomRequest):
     owner_clean = re.sub(r"\s+", " ", payload.owner_name.strip())
 
     if DATABASE_URL:
-        with get_pg_conn() as conn:
+        with pg_connection() as conn:
             with conn.cursor() as cur:
                 cur.execute(
                     """
@@ -250,7 +348,7 @@ def create_room(payload: CreateRoomRequest):
 @app.get("/api/rooms/{slug}")
 def get_room(slug: str, token: Optional[str] = Query(default=None)):
     if DATABASE_URL:
-        with get_pg_conn() as conn:
+        with pg_connection() as conn:
             with conn.cursor() as cur:
                 cur.execute(
                     "select id, slug, owner_name, theme, admin_token, unlock_at from rooms where slug = %s",
@@ -263,6 +361,9 @@ def get_room(slug: str, token: Optional[str] = Query(default=None)):
                 unlock_str = unlock_at.isoformat() if hasattr(unlock_at, "isoformat") else str(unlock_at)
                 is_unlocked = datetime.now(timezone.utc) >= parse_unlock_dt(unlock_str)
                 is_owner = bool(token and token == admin_token)
+
+                cur.execute("select count(*) from wishes where room_id = %s", (room_id,))
+                wish_count = int(cur.fetchone()[0])
 
                 if is_unlocked and is_owner:
                     cur.execute(
@@ -311,6 +412,9 @@ def get_room(slug: str, token: Optional[str] = Query(default=None)):
         is_unlocked = datetime.now(timezone.utc) >= parse_unlock_dt(unlock_str)
         is_owner = bool(token and token == admin_token)
 
+        cur.execute("select count(*) from wishes where room_id = ?", (room_id,))
+        wish_count = int(cur.fetchone()[0])
+
         if is_unlocked and is_owner:
             cur.execute(
                 "select id, sender_name, icon_type, message, created_at from wishes where room_id = ? order by created_at asc",
@@ -340,7 +444,7 @@ def get_room(slug: str, token: Optional[str] = Query(default=None)):
         "unlock_at": unlock_str,
         "is_unlocked": is_unlocked,
         "is_owner": is_owner,
-        "wish_count": len(wishes),
+        "wish_count": wish_count,
         "wishes": wishes,
     }
 
@@ -362,7 +466,7 @@ def create_wish(slug: str, payload: CreateWishRequest, request: Request):
     now_iso = datetime.now(timezone.utc).isoformat()
 
     if DATABASE_URL:
-        with get_pg_conn() as conn:
+        with pg_connection() as conn:
             with conn.cursor() as cur:
                 cur.execute("select id from rooms where slug = %s", (slug,))
                 room = cur.fetchone()
@@ -396,7 +500,7 @@ def delete_wish(slug: str, wish_id: str, token: Optional[str] = Query(default=No
         raise HTTPException(status_code=401, detail="Owner token required")
 
     if DATABASE_URL:
-        with get_pg_conn() as conn:
+        with pg_connection() as conn:
             with conn.cursor() as cur:
                 cur.execute("select id, admin_token from rooms where slug = %s", (slug,))
                 room = cur.fetchone()
