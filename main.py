@@ -125,12 +125,16 @@ def enforce_wish_rate_limit(slug: str, client_ip: str) -> Optional[int]:
     return _enforce_memory_rate_limit(slug, client_ip)
 
 
-def build_og_image_url(request: Request) -> str:
+def build_base_url(request: Request) -> str:
     base_url = str(request.base_url).rstrip("/")
     proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
     if proto == "https" and base_url.startswith("http://"):
         base_url = "https://" + base_url[len("http://") :]
-    return f"{base_url}/static/og-wishsky.png"
+    return base_url
+
+
+def build_og_image_url(request: Request) -> str:
+    return f"{build_base_url(request)}/static/og-wishsky.png"
 
 
 class _PooledConnCtx:
@@ -274,25 +278,27 @@ def health():
 
 @app.get("/", response_class=HTMLResponse)
 def home(request: Request):
-    og_image_url = build_og_image_url(request)
+    base_url = build_base_url(request)
     return templates.TemplateResponse(
         request,
         "index.html",
-        {"og_image_url": og_image_url},
+        {
+            "og_image_url": f"{base_url}/static/og-wishsky.png",
+            "page_url": f"{base_url}/",
+        },
     )
 
 
 @app.get("/w/{slug}", response_class=HTMLResponse)
 def room_page(request: Request, slug: str):
-    og_image_url = build_og_image_url(request)
-    page_url = og_image_url.removesuffix("/static/og-wishsky.png") + f"/w/{slug}"
+    base_url = build_base_url(request)
     return templates.TemplateResponse(
         request,
         "room.html",
         {
             "slug": slug,
-            "og_image_url": og_image_url,
-            "page_url": page_url,
+            "og_image_url": f"{base_url}/static/og-wishsky.png",
+            "page_url": f"{base_url}/w/{slug}",
         },
     )
 
