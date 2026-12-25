@@ -11,12 +11,15 @@ from typing import Literal, Optional
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 
 load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent
+STATIC_DIR = BASE_DIR / "static"
+STATIC_DIR.mkdir(exist_ok=True)
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 SQLITE_PATH = BASE_DIR / "wishsky_local.db"
 
@@ -25,6 +28,7 @@ RATE_LIMIT_WINDOW_SEC = int(os.getenv("WISH_RATE_LIMIT_WINDOW", "60"))
 _wish_rate_buckets: dict[tuple[str, str], deque[float]] = defaultdict(deque)
 
 app = FastAPI(title="WishSky 2027")
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
 
