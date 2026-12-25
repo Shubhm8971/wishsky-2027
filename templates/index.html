@@ -37,15 +37,20 @@
       <div class="space-y-1">
         <div class="flex items-center justify-between gap-2">
           <span class="text-slate-400">Share with friends:</span>
-          <button type="button" data-copy-target="share-link" class="copy-btn rounded bg-slate-800 px-2.5 py-1 text-xs text-amber-300 hover:bg-slate-700">
-            Copy
-          </button>
+          <div class="flex items-center gap-1.5">
+            <button type="button" data-copy-target="share-link" class="copy-btn rounded bg-slate-800 px-2.5 py-1 text-xs text-amber-300 hover:bg-slate-700">
+              Copy
+            </button>
+            <a id="wa-share" target="_blank" rel="noopener" class="rounded bg-emerald-500/20 border border-emerald-500/40 px-2.5 py-1 text-xs text-emerald-300 hover:bg-emerald-500/30">
+              WhatsApp
+            </a>
+          </div>
         </div>
         <a id="share-link" class="block text-amber-300 underline break-all"></a>
       </div>
       <div class="space-y-1">
         <div class="flex items-center justify-between gap-2">
-          <span class="text-slate-400">Your private unlock link (save this):</span>
+          <span class="text-slate-400">Your private unlock link (saved here too):</span>
           <button type="button" data-copy-target="owner-link" class="copy-btn rounded bg-slate-800 px-2.5 py-1 text-xs text-sky-300 hover:bg-slate-700">
             Copy
           </button>
@@ -53,9 +58,89 @@
         <a id="owner-link" class="block text-sky-300 underline break-all"></a>
       </div>
     </div>
+
+    <div id="saved-rooms" class="hidden border-t border-slate-800 pt-4 space-y-2">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xs uppercase tracking-wider text-slate-400">Your Saved Rooms (This Device)</h2>
+        <button type="button" id="clear-saved" class="text-[11px] text-slate-500 hover:text-rose-300">Clear</button>
+      </div>
+      <div id="saved-rooms-list" class="space-y-2"></div>
+    </div>
   </div>
 
   <script>
+    const STORAGE_KEY = "wishsky_2027_rooms";
+
+    function escapeHtml(value) {
+      const div = document.createElement("div");
+      div.textContent = value ?? "";
+      return div.innerHTML;
+    }
+
+    function readSavedRooms() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveRoomToStorage(room) {
+      const rooms = readSavedRooms().filter((r) => r.slug !== room.slug);
+      rooms.unshift({
+        slug: room.slug,
+        owner_name: room.owner_name,
+        theme: room.theme,
+        admin_token: room.admin_token,
+        share_path: room.share_path,
+        owner_path: room.owner_path,
+      });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(rooms.slice(0, 10)));
+      renderSavedRooms();
+    }
+
+    function renderSavedRooms() {
+      const rooms = readSavedRooms();
+      const box = document.getElementById("saved-rooms");
+      const list = document.getElementById("saved-rooms-list");
+      if (!rooms.length) {
+        box.classList.add("hidden");
+        return;
+      }
+      box.classList.remove("hidden");
+      list.innerHTML = rooms.map((r) => `
+        <div class="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-xs">
+          <div class="min-w-0">
+            <div class="font-medium text-slate-200 truncate">${escapeHtml(r.owner_name)} <span class="text-slate-500">(${escapeHtml(r.slug)})</span></div>
+            <div class="text-[11px] text-slate-400">${escapeHtml(r.theme)}</div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <a href="${escapeHtml(r.share_path)}" class="text-amber-300 hover:underline">Public</a>
+            <a href="${escapeHtml(r.owner_path)}" class="text-sky-300 hover:underline">Owner</a>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function updateResultUI(data) {
+      const shareUrl = `${location.origin}${data.share_path}`;
+      const ownerUrl = `${location.origin}${data.owner_path}`;
+      const shareEl = document.getElementById("share-link");
+      const ownerEl = document.getElementById("owner-link");
+      const waEl = document.getElementById("wa-share");
+
+      shareEl.href = shareUrl;
+      shareEl.textContent = shareUrl;
+      ownerEl.href = ownerUrl;
+      ownerEl.textContent = ownerUrl;
+
+      const waText = `Drop a sealed 2027 New Year wish for ${data.owner_name}! Unlocks at 00:00 IST on Jan 1, 2027: ${shareUrl}`;
+      waEl.href = `https://wa.me/?text=${encodeURIComponent(waText)}`;
+
+      document.getElementById("result").classList.remove("hidden");
+    }
+
     const form = document.getElementById("create-form");
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -69,15 +154,8 @@
       });
       const data = await res.json();
       if (!res.ok) return alert(data.detail || "Failed to create room");
-      const shareUrl = `${location.origin}${data.share_path}`;
-      const ownerUrl = `${location.origin}${data.owner_path}`;
-      const shareEl = document.getElementById("share-link");
-      const ownerEl = document.getElementById("owner-link");
-      shareEl.href = shareUrl;
-      shareEl.textContent = shareUrl;
-      ownerEl.href = ownerUrl;
-      ownerEl.textContent = ownerUrl;
-      document.getElementById("result").classList.remove("hidden");
+      updateResultUI(data);
+      saveRoomToStorage(data);
     });
 
     document.querySelectorAll(".copy-btn").forEach((btn) => {
@@ -100,6 +178,13 @@
         setTimeout(() => { btn.textContent = prev; }, 1500);
       });
     });
+
+    document.getElementById("clear-saved").addEventListener("click", () => {
+      localStorage.removeItem(STORAGE_KEY);
+      renderSavedRooms();
+    });
+
+    renderSavedRooms();
   </script>
 </body>
 </html>
