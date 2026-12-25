@@ -1,0 +1,301 @@
+import os
+import re
+import secrets
+import sqlite3
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Literal, Optional
+
+from dotenv import load_dotenv
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse
+from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel, Field
+
+load_dotenv()
+
+BASE_DIR = Path(__file__).resolve().parent
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+SQLITE_PATH = BASE_DIR / "wishsky_local.db"
+
+app = FastAPI(title="WishSky 2027")
+templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+
+
+def get_pg_conn():
+    import psycopg
+
+    return psycopg.connect(DATABASE_URL, autocommit=True)
+
+
+def init_db():
+    if DATABASE_URL:
+        with get_pg_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    create table if not exists rooms (
+                        id uuid default gen_random_uuid() primary key,
+                        slug text unique not null,
+                        owner_name text not null,
+                        theme text default 'sky-lanterns',
+                        admin_token text not null,
+                        unlock_at timestamptz default '2027-01-01T00:00:00+05:30',
+                        created_at timestamptz default now()
+                    );
+                    """
+                )
+                cur.execute(
+                    """
+                    create table if not exists wishes (
+                        id uuid default gen_random_uuid() primary key,
+                        room_id uuid references rooms(id) on delete cascade not null,
+                        sender_name text default 'Anonymous',
+                        icon_type text default 'lantern',
+                        message text not null,
+                        created_at timestamptz default now()
+                    );
+                    """
+                )
+    else:
+        conn = sqlite3.connect(SQLITE_PATH)
+        conn.execute(
+            """
+            create table if not exists rooms (
+                id text primary key,
+                slug text unique not null,
+                owner_name text not null,
+                theme text default 'sky-lanterns',
+                admin_token text not null,
+                unlock_at text not null,
+                created_at text not null
+            )
+            """
+        )
+        conn.execute(
+            """
+            create table if not exists wishes (
+                id text primary key,
+                room_id text not null,
+                sender_name text default 'Anonymous',
+                icon_type text default 'lantern',
+                message text not null,
+                created_at text not null
+            )
+            """
+        )
+        conn.commit()
+        conn.close()
+
+
+init_db()
+
+
+class CreateRoomRequest(BaseModel):
+    owner_name: str = Field(..., min_length=1, max_length=40)
+    theme: Literal["sky-lanterns", "time-capsule", "midnight-wall"] = "sky-lanterns"
+
+
+class CreateWishRequest(BaseModel):
+    sender_name: Optional[str] = Field(default="Anonymous", max_length=30)
+    icon_type: Literal["lantern", "star", "sparkle", "heart"] = "lantern"
+    message: str = Field(..., min_length=1, max_length=500)
+
+
+def parse_unlock_dt(value: str) -> datetime:
+    dt = datetime.fromisoformat(value)
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt
+
+
+@app.get("/", response_class=HTMLResponse)
+def home(request: Request):
+    return templates.TemplateResponse(request, "index.html", {})
+
+
+@app.get("/w/{slug}", response_class=HTMLResponse)
+def room_page(request: Request, slug: str):
+    return templates.TemplateResponse(request, "room.html", {"slug": slug})
+
+
+@app.post("/api/rooms", status_code=201)
+def create_room(payload: CreateRoomRequest):
+    clean_name = re.sub(r"[^a-z0-9]", "", payload.owner_name.lower())[:12] or "user"
+    slug = f"{clean_name}-{secrets.token_hex(3)}"
+    admin_token = secrets.token_hex(16)
+    unlock_at = "2027-01-01T00:00:00+05:30"
+    now_iso = datetime.now(timezone.utc).isoformat()
+    owner_clean = payload.owner_name.strip()
+
+    if DATABASE_URL:
+        with get_pg_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    insert into rooms (slug, owner_name, theme, admin_token, unlock_at)
+                    values (%s, %s, %s, %s, %s)
+                    returning slug, owner_name, theme, admin_token, unlock_at
+                    """,
+                    (slug, owner_clean, payload.theme, admin_token, unlock_at),
+                )
+                row = cur.fetchone()
+        unlock_out = row[4].isoformat() if hasattr(row[4], "isoformat") else str(row[4])
+    else:
+        room_id = secrets.token_hex(16)
+        conn = sqlite3.connect(SQLITE_PATH)
+        conn.execute(
+            """
+            insert into rooms (id, slug, owner_name, theme, admin_token, unlock_at, created_at)
+            values (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (room_id, slug, owner_clean, payload.theme, admin_token, unlock_at, now_iso),
+        )
+        conn.commit()
+        conn.close()
+        row = (slug, owner_clean, payload.theme, admin_token, unlock_at)
+        unlock_out = unlock_at
+
+    return {
+        "slug": row[0],
+        "owner_name": row[1],
+        "theme": row[2],
+        "admin_token": row[3],
+        "unlock_at": unlock_out,
+        "share_path": f"/w/{row[0]}",
+        "owner_path": f"/w/{row[0]}?token={row[3]}",
+    }
+
+
+@app.get("/api/rooms/{slug}")
+def get_room(slug: str, token: Optional[str] = Query(default=None)):
+    if DATABASE_URL:
+        with get_pg_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "select id, slug, owner_name, theme, admin_token, unlock_at from rooms where slug = %s",
+                    (slug,),
+                )
+                room = cur.fetchone()
+                if not room:
+                    raise HTTPException(status_code=404, detail="Room not found")
+                room_id, slug, owner_name, theme, admin_token, unlock_at = room
+                unlock_str = unlock_at.isoformat() if hasattr(unlock_at, "isoformat") else str(unlock_at)
+                is_unlocked = datetime.now(timezone.utc) >= parse_unlock_dt(unlock_str)
+                is_owner = bool(token and token == admin_token)
+
+                if is_unlocked and is_owner:
+                    cur.execute(
+                        "select id, sender_name, icon_type, message, created_at from wishes where room_id = %s order by created_at asc",
+                        (room_id,),
+                    )
+                    rows = cur.fetchall()
+                    wishes = [
+                        {
+                            "id": str(r[0]),
+                            "sender_name": r[1],
+                            "icon_type": r[2],
+                            "message": r[3],
+                            "created_at": r[4].isoformat() if hasattr(r[4], "isoformat") else str(r[4]),
+                        }
+                        for r in rows
+                    ]
+                else:
+                    cur.execute(
+                        "select id, sender_name, icon_type, created_at from wishes where room_id = %s order by created_at asc",
+                        (room_id,),
+                    )
+                    rows = cur.fetchall()
+                    wishes = [
+                        {
+                            "id": str(r[0]),
+                            "sender_name": r[1],
+                            "icon_type": r[2],
+                            "created_at": r[3].isoformat() if hasattr(r[3], "isoformat") else str(r[3]),
+                        }
+                        for r in rows
+                    ]
+    else:
+        conn = sqlite3.connect(SQLITE_PATH)
+        cur = conn.cursor()
+        cur.execute(
+            "select id, slug, owner_name, theme, admin_token, unlock_at from rooms where slug = ?",
+            (slug,),
+        )
+        room = cur.fetchone()
+        if not room:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Room not found")
+        room_id, slug, owner_name, theme, admin_token, unlock_at = room
+        unlock_str = unlock_at.isoformat() if hasattr(unlock_at, "isoformat") else str(unlock_at)
+        is_unlocked = datetime.now(timezone.utc) >= parse_unlock_dt(unlock_str)
+        is_owner = bool(token and token == admin_token)
+
+        if is_unlocked and is_owner:
+            cur.execute(
+                "select id, sender_name, icon_type, message, created_at from wishes where room_id = ? order by created_at asc",
+                (room_id,),
+            )
+            rows = cur.fetchall()
+            wishes = [
+                {"id": r[0], "sender_name": r[1], "icon_type": r[2], "message": r[3], "created_at": r[4]}
+                for r in rows
+            ]
+        else:
+            cur.execute(
+                "select id, sender_name, icon_type, created_at from wishes where room_id = ? order by created_at asc",
+                (room_id,),
+            )
+            rows = cur.fetchall()
+            wishes = [
+                {"id": r[0], "sender_name": r[1], "icon_type": r[2], "created_at": r[3]}
+                for r in rows
+            ]
+        conn.close()
+
+    return {
+        "slug": slug,
+        "owner_name": owner_name,
+        "theme": theme,
+        "unlock_at": unlock_str,
+        "is_unlocked": is_unlocked,
+        "is_owner": is_owner,
+        "wishes": wishes,
+    }
+
+
+@app.post("/api/rooms/{slug}/wishes", status_code=201)
+def create_wish(slug: str, payload: CreateWishRequest):
+    sender = (payload.sender_name or "").strip()[:30] or "Anonymous"
+    message = payload.message.strip()
+    if not message:
+        raise HTTPException(status_code=400, detail="Message cannot be empty")
+    now_iso = datetime.now(timezone.utc).isoformat()
+
+    if DATABASE_URL:
+        with get_pg_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("select id from rooms where slug = %s", (slug,))
+                room = cur.fetchone()
+                if not room:
+                    raise HTTPException(status_code=404, detail="Room not found")
+                cur.execute(
+                    "insert into wishes (room_id, sender_name, icon_type, message) values (%s, %s, %s, %s)",
+                    (room[0], sender, payload.icon_type, message),
+                )
+    else:
+        conn = sqlite3.connect(SQLITE_PATH)
+        cur = conn.cursor()
+        cur.execute("select id from rooms where slug = ?", (slug,))
+        room = cur.fetchone()
+        if not room:
+            conn.close()
+            raise HTTPException(status_code=404, detail="Room not found")
+        cur.execute(
+            "insert into wishes (id, room_id, sender_name, icon_type, message, created_at) values (?, ?, ?, ?, ?, ?)",
+            (secrets.token_hex(16), room[0], sender, payload.icon_type, message, now_iso),
+        )
+        conn.commit()
+        conn.close()
+
+    return {"ok": True}

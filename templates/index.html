@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>WishSky 2027 — Sealed New Year Wishes</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-6">
+  <div class="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900/90 p-6 shadow-2xl space-y-5">
+    <div>
+      <p class="text-xs uppercase tracking-widest text-amber-400">New Year 2027</p>
+      <h1 class="text-2xl font-bold mt-1">Create Your WishSky</h1>
+      <p class="text-sm text-slate-400 mt-1">Friends drop sealed notes now. They unlock at 00:00 IST on Jan 1, 2027.</p>
+    </div>
+
+    <form id="create-form" class="space-y-4">
+      <div>
+        <label class="block text-sm text-slate-300 mb-1">Your Name</label>
+        <input id="owner_name" required placeholder="e.g. Shubh" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
+      </div>
+      <div>
+        <label class="block text-sm text-slate-300 mb-1">Backdrop Theme</label>
+        <select id="theme" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm">
+          <option value="sky-lanterns">Sky Lanterns</option>
+          <option value="time-capsule">2027 Time Capsule</option>
+          <option value="midnight-wall">Midnight Wall</option>
+        </select>
+      </div>
+      <button type="submit" class="w-full rounded-lg bg-amber-400 text-slate-950 font-semibold py-2.5 hover:bg-amber-300">
+        Create My Room
+      </button>
+    </form>
+
+    <div id="result" class="hidden rounded-xl border border-emerald-500/40 bg-emerald-950/30 p-4 space-y-2 text-sm">
+      <p class="font-semibold text-emerald-300">Room Ready!</p>
+      <div>
+        <span class="text-slate-400">Share with friends:</span>
+        <a id="share-link" class="block text-amber-300 underline break-all"></a>
+      </div>
+      <div>
+        <span class="text-slate-400">Your private unlock link (save this):</span>
+        <a id="owner-link" class="block text-sky-300 underline break-all"></a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById("create-form");
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const res = await fetch("/api/rooms", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          owner_name: document.getElementById("owner_name").value,
+          theme: document.getElementById("theme").value,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) return alert(data.detail || "Failed to create room");
+      const shareUrl = `${location.origin}${data.share_path}`;
+      const ownerUrl = `${location.origin}${data.owner_path}`;
+      const shareEl = document.getElementById("share-link");
+      const ownerEl = document.getElementById("owner-link");
+      shareEl.href = shareUrl;
+      shareEl.textContent = shareUrl;
+      ownerEl.href = ownerUrl;
+      ownerEl.textContent = ownerUrl;
+      document.getElementById("result").classList.remove("hidden");
+    });
+  </script>
+</body>
+</html>
