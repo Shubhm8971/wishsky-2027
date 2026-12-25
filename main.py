@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Literal, Optional
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -53,6 +53,14 @@ def enforce_wish_rate_limit(slug: str, client_ip: str) -> Optional[int]:
 
     bucket.append(now)
     return None
+
+
+def build_og_image_url(request: Request) -> str:
+    base_url = str(request.base_url).rstrip("/")
+    proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
+    if proto == "https" and base_url.startswith("http://"):
+        base_url = "https://" + base_url[len("http://") :]
+    return f"{base_url}/static/og-wishsky.png"
 
 
 def get_pg_conn():
@@ -148,6 +156,16 @@ def parse_unlock_dt(value: str) -> datetime:
     return dt
 
 
+@app.head("/")
+def home_head():
+    return Response(status_code=200)
+
+
+@app.head("/health")
+def health_head():
+    return Response(status_code=200)
+
+
 @app.get("/health")
 def health():
     return {
@@ -158,12 +176,27 @@ def health():
 
 @app.get("/", response_class=HTMLResponse)
 def home(request: Request):
-    return templates.TemplateResponse(request, "index.html", {})
+    og_image_url = build_og_image_url(request)
+    return templates.TemplateResponse(
+        request,
+        "index.html",
+        {"og_image_url": og_image_url},
+    )
 
 
 @app.get("/w/{slug}", response_class=HTMLResponse)
 def room_page(request: Request, slug: str):
-    return templates.TemplateResponse(request, "room.html", {"slug": slug})
+    og_image_url = build_og_image_url(request)
+    page_url = og_image_url.removesuffix("/static/og-wishsky.png") + f"/w/{slug}"
+    return templates.TemplateResponse(
+        request,
+        "room.html",
+        {
+            "slug": slug,
+            "og_image_url": og_image_url,
+            "page_url": page_url,
+        },
+    )
 
 
 @app.post("/api/rooms", status_code=201)

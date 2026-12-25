@@ -7,7 +7,14 @@
   <meta property="og:title" content="WishSky 2027" />
   <meta property="og:description" content="Create a WishSky, share one link, and let friends send sealed 2027 wishes." />
   <meta property="og:type" content="website" />
-  <meta property="og:image" content="/static/og-wishsky.svg" />
+  <meta property="og:url" content="{{ og_image_url | replace('/static/og-wishsky.png', '/') }}" />
+  <meta property="og:image" content="{{ og_image_url }}" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="WishSky 2027" />
+  <meta name="twitter:description" content="Create a WishSky, share one link, and let friends send sealed 2027 wishes." />
+  <meta name="twitter:image" content="{{ og_image_url }}" />
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     @keyframes driftSlow {
@@ -37,7 +44,7 @@
         </p>
       </div>
 
-      <!-- Original 2027 sky centerpiece (no ornaments/tree) -->
+      <!-- 2027 sky centerpiece -->
       <div class="relative mx-auto w-64 h-44 flex items-center justify-center">
         <div class="absolute inset-0 rounded-full bg-amber-400/10 blur-2xl"></div>
         <div class="relative flex items-end justify-center gap-4">
@@ -79,7 +86,7 @@
             <option value="midnight-wall">Midnight Wall</option>
           </select>
         </div>
-        <button type="submit" class="w-full rounded-lg bg-amber-400 text-slate-950 font-semibold py-2.5 text-sm hover:bg-amber-300">
+        <button id="launch-btn" type="submit" class="w-full rounded-lg bg-amber-400 text-slate-950 font-semibold py-2.5 text-sm hover:bg-amber-300 disabled:opacity-60 disabled:cursor-not-allowed">
           Launch Room
         </button>
       </form>
@@ -105,7 +112,7 @@
         </div>
         <div class="space-y-1">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-slate-400 text-xs">Private owner link (saved here):</span>
+            <span class="text-slate-400 text-xs">Private owner link (keep out of group chats):</span>
             <button type="button" data-copy-target="owner-link" class="copy-btn rounded bg-slate-800 px-2.5 py-1 text-xs text-sky-300 hover:bg-slate-700">Copy</button>
           </div>
           <a id="owner-link" class="block text-sky-300 underline break-all text-xs"></a>
@@ -205,29 +212,38 @@
       savedBox.classList.toggle("hidden");
     });
 
+    const launchBtn = document.getElementById("launch-btn");
     createForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const res = await fetch("/api/rooms", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          owner_name: document.getElementById("owner_name").value,
-          theme: document.getElementById("theme").value,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) return alert(data.detail || "Failed to create room");
+      if (launchBtn.disabled) return;
+      launchBtn.disabled = true;
+      launchBtn.textContent = "Launching...";
+      try {
+        const res = await fetch("/api/rooms", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            owner_name: document.getElementById("owner_name").value,
+            theme: document.getElementById("theme").value,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) return alert(data.detail || "Failed to create room");
 
-      const shareUrl = `${location.origin}${data.share_path}`;
-      const ownerUrl = `${location.origin}${data.owner_path}`;
-      document.getElementById("share-link").href = shareUrl;
-      document.getElementById("share-link").textContent = shareUrl;
-      document.getElementById("owner-link").href = ownerUrl;
-      document.getElementById("owner-link").textContent = ownerUrl;
-      const waText = `Drop a sealed 2027 New Year wish for ${data.owner_name}! Unlocks at 00:00 IST on Jan 1, 2027: ${shareUrl}`;
-      document.getElementById("wa-share").href = `https://wa.me/?text=${encodeURIComponent(waText)}`;
-      document.getElementById("result").classList.remove("hidden");
-      saveRoomToStorage(data);
+        const shareUrl = `${location.origin}${data.share_path}`;
+        const ownerUrl = `${location.origin}${data.owner_path}`;
+        document.getElementById("share-link").href = shareUrl;
+        document.getElementById("share-link").textContent = shareUrl;
+        document.getElementById("owner-link").href = ownerUrl;
+        document.getElementById("owner-link").textContent = ownerUrl;
+        const waText = `Drop a sealed 2027 New Year wish for ${data.owner_name}! Unlocks at 00:00 IST on Jan 1, 2027: ${shareUrl}`;
+        document.getElementById("wa-share").href = `https://wa.me/?text=${encodeURIComponent(waText)}`;
+        document.getElementById("result").classList.remove("hidden");
+        saveRoomToStorage(data);
+      } finally {
+        launchBtn.disabled = false;
+        launchBtn.textContent = "Launch Room";
+      }
     });
 
     document.querySelectorAll(".copy-btn").forEach((btn) => {
