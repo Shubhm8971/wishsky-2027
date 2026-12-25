@@ -4,72 +4,151 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>WishSky 2027 — Sealed New Year Wishes</title>
+  <meta property="og:title" content="WishSky 2027" />
+  <meta property="og:description" content="Create a WishSky, share one link, and let friends send sealed 2027 wishes." />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="/static/og-wishsky.svg" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @keyframes driftSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-8px); }
+    }
+    .stage-float { animation: driftSlow 5s ease-in-out infinite; }
+  </style>
 </head>
-<body class="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-6">
-  <div class="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900/90 p-6 shadow-2xl space-y-5">
-    <div>
-      <p class="text-xs uppercase tracking-widest text-amber-400">New Year 2027</p>
-      <h1 class="text-2xl font-bold mt-1">Create Your WishSky</h1>
-      <p class="text-sm text-slate-400 mt-1">Friends drop sealed notes now. They unlock at 00:00 IST on Jan 1, 2027.</p>
-    </div>
+<body class="min-h-screen bg-[radial-gradient(ellipse_at_top,_#1e1b4b_0%,_#090d1f_55%,_#050711_100%)] text-slate-100 flex flex-col">
+  <header class="w-full max-w-5xl mx-auto px-6 py-5 flex items-center justify-between">
+    <a href="/" class="flex items-center gap-2.5 font-semibold tracking-tight text-slate-100">
+      <span class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-amber-400/15 border border-amber-300/30 text-amber-300">✦</span>
+      <span>WishSky 2027</span>
+    </a>
+    <button id="toggle-saved" type="button" class="rounded-full border border-slate-700/80 bg-slate-900/70 px-3.5 py-1.5 text-xs text-slate-300 hover:border-amber-400/50 hover:text-amber-200 transition">
+      My rooms <span id="saved-count" class="ml-1 text-amber-300">0</span>
+    </button>
+  </header>
 
-    <form id="create-form" class="space-y-4">
-      <div>
-        <label class="block text-sm text-slate-300 mb-1">Your Name</label>
-        <input id="owner_name" required placeholder="e.g. Shubh" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
+  <main class="flex-1 flex flex-col items-center justify-center px-6 pb-14 text-center">
+    <div class="w-full max-w-xl space-y-6">
+      <div class="space-y-2">
+        <h1 class="text-3xl sm:text-5xl font-bold tracking-tight">Fill your sky before 2027.</h1>
+        <p class="text-sm sm:text-base text-slate-300/90 max-w-md mx-auto">
+          Create a free WishSky, share one link, and let friends send sealed wishes that unlock at 00:00 IST on Jan 1.
+        </p>
       </div>
-      <div>
-        <label class="block text-sm text-slate-300 mb-1">Backdrop Theme</label>
-        <select id="theme" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm">
-          <option value="sky-lanterns">Sky Lanterns</option>
-          <option value="time-capsule">2027 Time Capsule</option>
-          <option value="midnight-wall">Midnight Wall</option>
-        </select>
-      </div>
-      <button type="submit" class="w-full rounded-lg bg-amber-400 text-slate-950 font-semibold py-2.5 hover:bg-amber-300">
-        Create My Room
-      </button>
-    </form>
 
-    <div id="result" class="hidden rounded-xl border border-emerald-500/40 bg-emerald-950/30 p-4 space-y-3 text-sm">
-      <p class="font-semibold text-emerald-300">Room Ready!</p>
-      <div class="space-y-1">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-slate-400">Share with friends:</span>
-          <div class="flex items-center gap-1.5">
-            <button type="button" data-copy-target="share-link" class="copy-btn rounded bg-slate-800 px-2.5 py-1 text-xs text-amber-300 hover:bg-slate-700">
-              Copy
-            </button>
-            <a id="wa-share" target="_blank" rel="noopener" class="rounded bg-emerald-500/20 border border-emerald-500/40 px-2.5 py-1 text-xs text-emerald-300 hover:bg-emerald-500/30">
-              WhatsApp
-            </a>
-          </div>
+      <!-- Original 2027 sky centerpiece (no ornaments/tree) -->
+      <div class="relative mx-auto w-64 h-44 flex items-center justify-center">
+        <div class="absolute inset-0 rounded-full bg-amber-400/10 blur-2xl"></div>
+        <div class="relative flex items-end justify-center gap-4">
+          <span class="stage-float text-2xl opacity-80" style="animation-delay:0.2s">✦</span>
+          <span class="stage-float text-5xl" style="animation-delay:0.8s">🏮</span>
+          <span class="stage-float text-6xl" style="animation-delay:0s">🎆</span>
+          <span class="stage-float text-5xl" style="animation-delay:1.2s">🏮</span>
+          <span class="stage-float text-2xl opacity-80" style="animation-delay:0.5s">✦</span>
         </div>
-        <a id="share-link" class="block text-amber-300 underline break-all"></a>
       </div>
-      <div class="space-y-1">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-slate-400">Your private unlock link (saved here too):</span>
-          <button type="button" data-copy-target="owner-link" class="copy-btn rounded bg-slate-800 px-2.5 py-1 text-xs text-sky-300 hover:bg-slate-700">
-            Copy
+
+      <!-- Primary creator trigger -->
+      <div id="creator-collapsed" class="space-y-3">
+        <button id="open-creator" type="button" class="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-7 py-3 text-sm sm:text-base font-semibold text-slate-950 shadow-lg shadow-amber-500/20 hover:bg-amber-300 transition">
+          Create my WishSky <span aria-hidden="true">→</span>
+        </button>
+        <div>
+          <button id="open-code" type="button" class="text-xs sm:text-sm text-slate-400 hover:text-slate-200 underline underline-offset-4">
+            Enter a room code
           </button>
         </div>
-        <a id="owner-link" class="block text-sky-300 underline break-all"></a>
       </div>
-    </div>
 
-    <div id="saved-rooms" class="hidden border-t border-slate-800 pt-4 space-y-2">
-      <div class="flex items-center justify-between">
-        <h2 class="text-xs uppercase tracking-wider text-slate-400">Your Saved Rooms (This Device)</h2>
-        <button type="button" id="clear-saved" class="text-[11px] text-slate-500 hover:text-rose-300">Clear</button>
+      <!-- Compact creator panel (revealed on CTA click) -->
+      <form id="create-form" class="hidden mx-auto max-w-md text-left rounded-2xl border border-slate-800 bg-slate-900/90 p-5 space-y-4 shadow-2xl">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-slate-100">New 2027 WishSky</h2>
+          <button id="cancel-creator" type="button" class="text-xs text-slate-400 hover:text-slate-200">Close</button>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Your Name</label>
+          <input id="owner_name" required maxlength="40" placeholder="e.g. Shubh" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Sky Palette</label>
+          <select id="theme" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm">
+            <option value="sky-lanterns">Sky Lanterns</option>
+            <option value="time-capsule">2027 Time Capsule</option>
+            <option value="midnight-wall">Midnight Wall</option>
+          </select>
+        </div>
+        <button type="submit" class="w-full rounded-lg bg-amber-400 text-slate-950 font-semibold py-2.5 text-sm hover:bg-amber-300">
+          Launch Room
+        </button>
+      </form>
+
+      <!-- Room code jumper -->
+      <form id="code-form" class="hidden mx-auto max-w-sm flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/90 p-2">
+        <input id="room-code-input" placeholder="e.g. shubh-9a4f12" class="flex-1 bg-transparent px-3 py-1.5 text-sm text-slate-100 focus:outline-none" />
+        <button type="submit" class="rounded-lg bg-slate-800 px-3.5 py-1.5 text-xs font-medium text-amber-300 hover:bg-slate-700">Open</button>
+      </form>
+
+      <!-- Created links -->
+      <div id="result" class="hidden mx-auto max-w-md text-left rounded-2xl border border-emerald-500/40 bg-emerald-950/30 p-4 space-y-3 text-sm">
+        <p class="font-semibold text-emerald-300">WishSky ready</p>
+        <div class="space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-slate-400 text-xs">Share link:</span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" data-copy-target="share-link" class="copy-btn rounded bg-slate-800 px-2.5 py-1 text-xs text-amber-300 hover:bg-slate-700">Copy</button>
+              <a id="wa-share" target="_blank" rel="noopener" class="rounded bg-emerald-500/20 border border-emerald-500/40 px-2.5 py-1 text-xs text-emerald-300 hover:bg-emerald-500/30">WhatsApp</a>
+            </div>
+          </div>
+          <a id="share-link" class="block text-amber-300 underline break-all text-xs"></a>
+        </div>
+        <div class="space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-slate-400 text-xs">Private owner link (saved here):</span>
+            <button type="button" data-copy-target="owner-link" class="copy-btn rounded bg-slate-800 px-2.5 py-1 text-xs text-sky-300 hover:bg-slate-700">Copy</button>
+          </div>
+          <a id="owner-link" class="block text-sky-300 underline break-all text-xs"></a>
+        </div>
       </div>
-      <div id="saved-rooms-list" class="space-y-2"></div>
+
+      <!-- Saved rooms drawer -->
+      <section id="saved-rooms" class="hidden mx-auto max-w-md text-left rounded-2xl border border-slate-800 bg-slate-900/85 p-4 space-y-2">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs uppercase tracking-wider text-slate-400">Saved on this device</h2>
+          <button type="button" id="clear-saved" class="text-[11px] text-slate-500 hover:text-rose-300">Clear</button>
+        </div>
+        <div id="saved-rooms-list" class="space-y-2"></div>
+      </section>
     </div>
-  </div>
+  </main>
 
   <script>
     const STORAGE_KEY = "wishsky_2027_rooms";
+    const creatorCollapsed = document.getElementById("creator-collapsed");
+    const createForm = document.getElementById("create-form");
+    const codeForm = document.getElementById("code-form");
+    const savedBox = document.getElementById("saved-rooms");
+
+    document.getElementById("open-creator").addEventListener("click", () => {
+      creatorCollapsed.classList.add("hidden");
+      codeForm.classList.add("hidden");
+      createForm.classList.remove("hidden");
+      document.getElementById("owner_name").focus();
+    });
+    document.getElementById("cancel-creator").addEventListener("click", () => {
+      createForm.classList.add("hidden");
+      creatorCollapsed.classList.remove("hidden");
+    });
+    document.getElementById("open-code").addEventListener("click", () => {
+      codeForm.classList.toggle("hidden");
+      document.getElementById("room-code-input").focus();
+    });
+    codeForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const raw = document.getElementById("room-code-input").value.trim().replace(/^\/w\//, "");
+      if (raw) location.href = `/w/${encodeURIComponent(raw)}`;
+    });
 
     function escapeHtml(value) {
       const div = document.createElement("div");
@@ -102,13 +181,12 @@
 
     function renderSavedRooms() {
       const rooms = readSavedRooms();
-      const box = document.getElementById("saved-rooms");
+      document.getElementById("saved-count").textContent = String(rooms.length);
       const list = document.getElementById("saved-rooms-list");
       if (!rooms.length) {
-        box.classList.add("hidden");
+        list.innerHTML = `<p class="text-xs text-slate-500">No rooms saved yet.</p>`;
         return;
       }
-      box.classList.remove("hidden");
       list.innerHTML = rooms.map((r) => `
         <div class="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-2 text-xs">
           <div class="min-w-0">
@@ -123,26 +201,11 @@
       `).join("");
     }
 
-    function updateResultUI(data) {
-      const shareUrl = `${location.origin}${data.share_path}`;
-      const ownerUrl = `${location.origin}${data.owner_path}`;
-      const shareEl = document.getElementById("share-link");
-      const ownerEl = document.getElementById("owner-link");
-      const waEl = document.getElementById("wa-share");
+    document.getElementById("toggle-saved").addEventListener("click", () => {
+      savedBox.classList.toggle("hidden");
+    });
 
-      shareEl.href = shareUrl;
-      shareEl.textContent = shareUrl;
-      ownerEl.href = ownerUrl;
-      ownerEl.textContent = ownerUrl;
-
-      const waText = `Drop a sealed 2027 New Year wish for ${data.owner_name}! Unlocks at 00:00 IST on Jan 1, 2027: ${shareUrl}`;
-      waEl.href = `https://wa.me/?text=${encodeURIComponent(waText)}`;
-
-      document.getElementById("result").classList.remove("hidden");
-    }
-
-    const form = document.getElementById("create-form");
-    form.addEventListener("submit", async (e) => {
+    createForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const res = await fetch("/api/rooms", {
         method: "POST",
@@ -154,7 +217,16 @@
       });
       const data = await res.json();
       if (!res.ok) return alert(data.detail || "Failed to create room");
-      updateResultUI(data);
+
+      const shareUrl = `${location.origin}${data.share_path}`;
+      const ownerUrl = `${location.origin}${data.owner_path}`;
+      document.getElementById("share-link").href = shareUrl;
+      document.getElementById("share-link").textContent = shareUrl;
+      document.getElementById("owner-link").href = ownerUrl;
+      document.getElementById("owner-link").textContent = ownerUrl;
+      const waText = `Drop a sealed 2027 New Year wish for ${data.owner_name}! Unlocks at 00:00 IST on Jan 1, 2027: ${shareUrl}`;
+      document.getElementById("wa-share").href = `https://wa.me/?text=${encodeURIComponent(waText)}`;
+      document.getElementById("result").classList.remove("hidden");
       saveRoomToStorage(data);
     });
 
@@ -163,16 +235,7 @@
         const target = document.getElementById(btn.dataset.copyTarget);
         const text = target?.href || target?.textContent || "";
         if (!text) return;
-        try {
-          await navigator.clipboard.writeText(text);
-        } catch {
-          const input = document.createElement("input");
-          input.value = text;
-          document.body.appendChild(input);
-          input.select();
-          document.execCommand("copy");
-          input.remove();
-        }
+        try { await navigator.clipboard.writeText(text); } catch {}
         const prev = btn.textContent;
         btn.textContent = "Copied!";
         setTimeout(() => { btn.textContent = prev; }, 1500);

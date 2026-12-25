@@ -10,28 +10,55 @@
   <meta property="og:image" content="/static/og-wishsky.svg" />
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    @keyframes floatWish {
-      0%, 100% { transform: translateY(0px); }
-      50% { transform: translateY(-7px); }
+    @keyframes floatSky {
+      0%, 100% { transform: translate(-50%, -50%) translateY(0px); }
+      50% { transform: translate(-50%, -50%) translateY(-10px); }
     }
-    .wish-float {
-      animation: floatWish 4.5s ease-in-out infinite;
+    .sky-marker {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      animation: floatSky 5s ease-in-out infinite;
     }
   </style>
 </head>
 <body id="page-body" class="min-h-screen bg-gradient-to-b from-indigo-950 via-slate-950 to-black text-slate-100 p-6 transition-colors duration-500">
   <canvas id="confetti-canvas" class="pointer-events-none fixed inset-0 z-50 hidden"></canvas>
 
-  <div class="max-w-3xl mx-auto space-y-6">
+  <div class="max-w-4xl mx-auto space-y-6">
     <header id="room-header" class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
       <div>
-        <h1 id="heading" class="text-2xl font-bold">Loading...</h1>
+        <a href="/" class="text-xs uppercase tracking-widest text-slate-400 hover:text-slate-200">← WishSky 2027</a>
+        <h1 id="heading" class="text-2xl font-bold mt-0.5">Loading...</h1>
         <p id="status" class="text-sm text-amber-300 mt-1"></p>
       </div>
       <div id="countdown" class="rounded-xl bg-slate-900/90 border border-slate-800 px-4 py-2 font-mono text-sm"></div>
     </header>
 
-    <section id="sky" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></section>
+    <!-- Interactive sky canvas -->
+    <section id="sky-stage" class="relative h-[420px] sm:h-[470px] w-full overflow-hidden rounded-3xl border border-slate-800/90 bg-slate-950/60 shadow-2xl">
+      <div id="sky-empty" class="absolute inset-0 flex items-center justify-center text-sm text-slate-400 px-6 text-center">
+        No wishes in the sky yet. Drop the first sealed note below.
+      </div>
+      <div id="sky-layer" class="relative h-full w-full"></div>
+
+      <!-- Inspect popover -->
+      <div id="wish-popover" class="hidden absolute bottom-4 left-1/2 -translate-x-1/2 z-30 w-[92%] max-w-md rounded-2xl border border-slate-700 bg-slate-900/95 backdrop-blur p-4 shadow-2xl space-y-2">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <span id="pop-icon" class="text-2xl">🏮</span>
+            <div>
+              <div id="pop-sender" class="text-sm font-semibold text-slate-100"></div>
+              <div id="pop-time" class="text-[11px] text-slate-400"></div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="pop-delete" type="button" class="hidden rounded bg-rose-950/90 px-2.5 py-1 text-xs text-rose-300 hover:bg-rose-900">Delete</button>
+            <button id="pop-close" type="button" class="rounded bg-slate-800 px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-700">Close</button>
+          </div>
+        </div>
+        <p id="pop-message" class="text-sm text-slate-200 whitespace-pre-wrap break-words"></p>
+      </div>
+    </section>
 
     <form id="wish-form" class="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 space-y-3">
       <h2 class="font-semibold text-lg">Drop a Sealed 2027 Wish</h2>
@@ -67,24 +94,27 @@
         body: "min-h-screen bg-gradient-to-b from-amber-950/60 via-indigo-950 to-slate-950 text-slate-100 p-6 transition-colors duration-500",
         header: "flex flex-wrap items-center justify-between gap-4 border-b border-amber-500/25 pb-4",
         status: "text-sm text-amber-300 mt-1",
-        card: "relative wish-float rounded-xl border border-amber-400/35 bg-slate-900/85 p-3 text-center space-y-1 shadow-lg shadow-amber-950/30",
-        name: "text-xs font-medium text-amber-200",
+        stage: "relative h-[420px] sm:h-[470px] w-full overflow-hidden rounded-3xl border border-amber-400/30 bg-[radial-gradient(circle_at_top,_rgba(251,191,36,0.12),_rgba(15,23,42,0.88)_65%)] shadow-2xl",
+        marker: "sky-marker group flex flex-col items-center gap-1 rounded-2xl border border-amber-300/35 bg-slate-900/80 px-3 py-2 hover:border-amber-300 hover:scale-105 transition cursor-pointer",
+        name: "text-[11px] font-medium text-amber-200 max-w-[92px] truncate",
         button: "rounded-lg bg-amber-400 text-slate-950 font-semibold px-5 py-2 hover:bg-amber-300 disabled:opacity-60 disabled:cursor-not-allowed",
       },
       "time-capsule": {
         body: "min-h-screen bg-gradient-to-b from-cyan-950/70 via-slate-950 to-black text-slate-100 p-6 transition-colors duration-500",
         header: "flex flex-wrap items-center justify-between gap-4 border-b border-cyan-500/25 pb-4",
         status: "text-sm text-cyan-300 mt-1",
-        card: "relative wish-float rounded-xl border border-cyan-400/35 bg-slate-900/85 p-3 text-center space-y-1 shadow-lg shadow-cyan-950/30",
-        name: "text-xs font-medium text-cyan-200",
+        stage: "relative h-[420px] sm:h-[470px] w-full overflow-hidden rounded-3xl border border-cyan-400/30 bg-[radial-gradient(circle_at_top,_rgba(34,211,238,0.12),_rgba(2,6,23,0.92)_65%)] shadow-2xl",
+        marker: "sky-marker group flex flex-col items-center gap-1 rounded-2xl border border-cyan-300/35 bg-slate-900/80 px-3 py-2 hover:border-cyan-300 hover:scale-105 transition cursor-pointer",
+        name: "text-[11px] font-medium text-cyan-200 max-w-[92px] truncate",
         button: "rounded-lg bg-cyan-400 text-slate-950 font-semibold px-5 py-2 hover:bg-cyan-300 disabled:opacity-60 disabled:cursor-not-allowed",
       },
       "midnight-wall": {
         body: "min-h-screen bg-gradient-to-b from-fuchsia-950/55 via-slate-950 to-black text-slate-100 p-6 transition-colors duration-500",
         header: "flex flex-wrap items-center justify-between gap-4 border-b border-fuchsia-500/25 pb-4",
         status: "text-sm text-fuchsia-300 mt-1",
-        card: "relative wish-float rounded-xl border border-fuchsia-400/35 bg-slate-900/85 p-3 text-center space-y-1 shadow-lg shadow-fuchsia-950/30",
-        name: "text-xs font-medium text-fuchsia-200",
+        stage: "relative h-[420px] sm:h-[470px] w-full overflow-hidden rounded-3xl border border-fuchsia-400/30 bg-[radial-gradient(circle_at_top,_rgba(232,121,249,0.12),_rgba(9,13,31,0.92)_65%)] shadow-2xl",
+        marker: "sky-marker group flex flex-col items-center gap-1 rounded-2xl border border-fuchsia-300/35 bg-slate-900/80 px-3 py-2 hover:border-fuchsia-300 hover:scale-105 transition cursor-pointer",
+        name: "text-[11px] font-medium text-fuchsia-200 max-w-[92px] truncate",
         button: "rounded-lg bg-fuchsia-400 text-slate-950 font-semibold px-5 py-2 hover:bg-fuchsia-300 disabled:opacity-60 disabled:cursor-not-allowed",
       },
     };
@@ -93,20 +123,64 @@
     let wasUnlockedForOwner = false;
     let unlockRefreshTriggered = false;
     let retryTimer = null;
+    let latestWishes = [];
+    let latestIsOwner = false;
+    let selectedWishId = null;
+
+    function hashCoord(str, salt) {
+      let h = salt;
+      for (let i = 0; i < str.length; i++) {
+        h = Math.imul(31, h) + str.charCodeAt(i);
+        h |= 0;
+      }
+      return Math.abs(h);
+    }
+
+    function computeSkyPosition(wish, index, total) {
+      const key = String(wish.id || index);
+      const cols = Math.max(2, Math.ceil(Math.sqrt(total * 1.4)));
+      const row = Math.floor(index / cols);
+      const col = index % cols;
+      const rows = Math.max(1, Math.ceil(total / cols));
+      const baseX = ((col + 0.5) / cols) * 82 + 9;
+      const baseY = ((row + 0.5) / rows) * 72 + 14;
+      const jitterX = ((hashCoord(key, 17) % 15) - 7) * 0.55;
+      const jitterY = ((hashCoord(key, 53) % 15) - 7) * 0.55;
+      return {
+        left: Math.min(90, Math.max(10, baseX + jitterX)).toFixed(1),
+        top: Math.min(84, Math.max(16, baseY + jitterY)).toFixed(1),
+        delay: ((index % 7) * 0.55).toFixed(2),
+      };
+    }
 
     function applyTheme(themeName) {
       const t = THEMES[themeName] || THEMES["sky-lanterns"];
       document.getElementById("page-body").className = t.body;
       document.getElementById("room-header").className = t.header;
       document.getElementById("status").className = t.status;
+      document.getElementById("sky-stage").className = t.stage;
       document.getElementById("submit-btn").className = t.button;
       return t;
     }
 
-    function escapeHtml(value) {
-      const div = document.createElement("div");
-      div.textContent = value ?? "";
-      return div.innerHTML;
+    function closePopover() {
+      selectedWishId = null;
+      document.getElementById("wish-popover").classList.add("hidden");
+    }
+
+    function openPopover(wish) {
+      selectedWishId = wish.id;
+      document.getElementById("pop-icon").textContent = iconMap[wish.icon_type] || "🏮";
+      document.getElementById("pop-sender").textContent = wish.sender_name || "Anonymous";
+      document.getElementById("pop-time").textContent = wish.created_at
+        ? new Date(wish.created_at).toLocaleString()
+        : "";
+      document.getElementById("pop-message").textContent = wish.message
+        ? wish.message
+        : "Sealed until 00:00 IST on January 1, 2027.";
+      const delBtn = document.getElementById("pop-delete");
+      delBtn.classList.toggle("hidden", !latestIsOwner);
+      document.getElementById("wish-popover").classList.remove("hidden");
     }
 
     function launchConfetti() {
@@ -155,12 +229,13 @@
     }
 
     async function deleteWish(wishId) {
-      if (!token) return;
+      if (!token || !wishId) return;
       const res = await fetch(
         `/api/rooms/${encodeURIComponent(slug)}/wishes/${encodeURIComponent(wishId)}?token=${encodeURIComponent(token)}`,
         { method: "DELETE" }
       );
       if (!res.ok) return alert("Could not delete wish");
+      closePopover();
       loadRoom();
     }
 
@@ -175,6 +250,8 @@
 
       const activeTheme = applyTheme(data.theme);
       unlockAt = new Date(data.unlock_at);
+      latestWishes = data.wishes || [];
+      latestIsOwner = Boolean(data.is_owner);
       const unlockedForOwner = Boolean(data.is_unlocked && data.is_owner);
 
       if (unlockedForOwner && !wasUnlockedForOwner) {
@@ -186,32 +263,67 @@
       }
       wasUnlockedForOwner = unlockedForOwner;
 
-      document.getElementById("heading").textContent = `${escapeHtml(data.owner_name)}'s 2027 WishSky`;
+      document.getElementById("heading").textContent = `${data.owner_name}'s 2027 WishSky`;
       document.getElementById("status").textContent = unlockedForOwner
-        ? "Unlocked for owner — messages revealed."
-        : `Sealed until Jan 1, 2027 00:00 IST • ${data.wishes.length} wishes collected`;
+        ? "Unlocked for owner — tap any wish to read."
+        : `Sealed until Jan 1, 2027 00:00 IST • ${latestWishes.length} wishes in the sky`;
 
-      const sky = document.getElementById("sky");
-      sky.innerHTML = data.wishes.map((w, idx) => {
-        const delay = ((idx % 6) * 0.45).toFixed(2);
-        return `
-          <div style="animation-delay: ${delay}s" class="${activeTheme.card}">
-            ${
-              data.is_owner
-                ? `<button type="button" onclick="deleteWish('${escapeHtml(w.id)}')" title="Remove wish" class="absolute top-1.5 right-1.5 rounded bg-rose-950/80 px-1.5 py-0.5 text-[10px] text-rose-300 hover:bg-rose-900">✕</button>`
-                : ""
-            }
-            <div class="text-2xl">${iconMap[w.icon_type] || "🏮"}</div>
-            <div class="${activeTheme.name}">${escapeHtml(w.sender_name)}</div>
-            ${
-              w.message
-                ? `<p class="text-xs text-slate-200 mt-1 break-words">${escapeHtml(w.message)}</p>`
-                : `<p class="text-[11px] text-slate-500">Sealed</p>`
-            }
-          </div>
-        `;
-      }).join("");
+      const emptyEl = document.getElementById("sky-empty");
+      const layer = document.getElementById("sky-layer");
+      layer.innerHTML = "";
+
+      if (!latestWishes.length) {
+        emptyEl.classList.remove("hidden");
+        closePopover();
+        return;
+      }
+      emptyEl.classList.add("hidden");
+
+      latestWishes.forEach((w, idx) => {
+        const pos = computeSkyPosition(w, idx, latestWishes.length);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = activeTheme.marker;
+        btn.style.left = `${pos.left}%`;
+        btn.style.top = `${pos.top}%`;
+        btn.style.animationDelay = `${pos.delay}s`;
+        btn.title = w.message ? "Tap to read wish" : "Sealed wish — tap to inspect";
+
+        const iconSpan = document.createElement("span");
+        iconSpan.className = "text-2xl leading-none";
+        iconSpan.textContent = iconMap[w.icon_type] || "🏮";
+
+        const nameSpan = document.createElement("span");
+        nameSpan.className = activeTheme.name;
+        nameSpan.textContent = w.sender_name || "Anonymous";
+
+        btn.append(iconSpan, nameSpan);
+
+        if (latestIsOwner) {
+          const del = document.createElement("span");
+          del.textContent = "✕";
+          del.title = "Remove wish";
+          del.className = "absolute -top-2 -right-2 rounded-full bg-rose-950 border border-rose-500/40 px-1.5 py-0.5 text-[10px] text-rose-200 hover:bg-rose-800";
+          del.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            deleteWish(w.id);
+          });
+          btn.appendChild(del);
+        }
+
+        btn.addEventListener("click", () => openPopover(w));
+        layer.appendChild(btn);
+      });
+
+      if (selectedWishId) {
+        const stillThere = latestWishes.find((x) => x.id === selectedWishId);
+        if (stillThere) openPopover(stillThere);
+        else closePopover();
+      }
     }
+
+    document.getElementById("pop-close").addEventListener("click", closePopover);
+    document.getElementById("pop-delete").addEventListener("click", () => deleteWish(selectedWishId));
 
     const messageEl = document.getElementById("message");
     const charCountEl = document.getElementById("char-count");
