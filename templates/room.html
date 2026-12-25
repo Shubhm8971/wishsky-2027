@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>WishSky — {{ slug }}</title>
+  <title>WishSky 2027 — {{ slug }}</title>
   <meta property="og:title" content="WishSky 2027 — {{ slug }}" />
   <meta property="og:description" content="Drop a sealed New Year wish. Unlocks at 00:00 IST on Jan 1, 2027." />
   <meta property="og:type" content="website" />
@@ -38,7 +38,8 @@
         <h1 id="heading" class="text-2xl font-bold mt-0.5">Loading...</h1>
         <p id="status" class="text-sm text-amber-300 mt-1"></p>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="wish-badge" class="rounded-xl bg-slate-900/90 border border-slate-800 px-3 py-2 text-xs text-amber-300">0 wishes</span>
         <button id="sound-toggle" type="button" title="Toggle midnight unlock chime" class="rounded-xl bg-slate-900/90 border border-slate-700 px-3 py-2 text-xs text-slate-300 hover:border-amber-400/50 hover:text-amber-200 transition">
           🔇 Chime: Off
         </button>
@@ -388,14 +389,12 @@
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, W, H);
 
-      // Soft ambient glow
       const glow = ctx.createRadialGradient(W * 0.5, H * 0.25, 40, W * 0.5, H * 0.25, 420);
       glow.addColorStop(0, "rgba(251, 191, 36, 0.22)");
       glow.addColorStop(1, "rgba(251, 191, 36, 0)");
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, W, H);
 
-      // Card container
       ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
       ctx.strokeStyle = "rgba(251, 191, 36, 0.35)";
       ctx.lineWidth = 3;
@@ -417,11 +416,9 @@
       ctx.font = "500 38px system-ui, -apple-system, sans-serif";
       ctx.fillText(`For ${latestOwnerName || slug}`, W / 2, 338);
 
-      // Icon
       ctx.font = "96px system-ui, -apple-system, sans-serif";
       ctx.fillText(iconMap[wish.icon_type] || "🏮", W / 2, cardY + 145);
 
-      // Wrapped wish text
       ctx.fillStyle = "#f8fafc";
       ctx.font = "600 46px system-ui, -apple-system, sans-serif";
       const maxTextW = cardW - 140;
@@ -447,7 +444,6 @@
         textY += lineHeight;
       }
 
-      // Footer attribution
       ctx.fillStyle = "#fbbf24";
       ctx.font = "600 36px system-ui, -apple-system, sans-serif";
       ctx.fillText(`— ${wish.sender_name || "Anonymous"}`, W / 2, cardY + cardH - 130);
@@ -568,11 +564,16 @@
       }
       wasUnlockedForOwner = unlockedForOwner;
 
+      const wishCount = typeof data.wish_count === "number" ? data.wish_count : latestWishes.length;
+      const wishWord = wishCount === 1 ? "wish" : "wishes";
+      document.title = `WishSky 2027 (${wishCount} ${wishWord})`;
+      document.getElementById("wish-badge").textContent = `${wishCount} ${wishWord}`;
+
       document.getElementById("owner-controls").classList.toggle("hidden", !unlockedForOwner);
       document.getElementById("heading").textContent = `${latestOwnerName}'s 2027 WishSky`;
       document.getElementById("status").textContent = unlockedForOwner
         ? "Unlocked for owner — tap any wish to read or save a story card."
-        : `Sealed until Jan 1, 2027 00:00 IST • ${latestWishes.length} wishes in the sky`;
+        : `Sealed until Jan 1, 2027 00:00 IST • ${wishCount} ${wishWord} in the sky`;
 
       renderSky();
 

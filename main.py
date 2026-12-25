@@ -340,6 +340,7 @@ def get_room(slug: str, token: Optional[str] = Query(default=None)):
         "unlock_at": unlock_str,
         "is_unlocked": is_unlocked,
         "is_owner": is_owner,
+        "wish_count": len(wishes),
         "wishes": wishes,
     }
 
