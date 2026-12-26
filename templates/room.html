@@ -82,8 +82,51 @@
 
     <!-- Interactive sky canvas -->
     <section id="sky-stage" class="relative h-[420px] sm:h-[470px] w-full overflow-hidden rounded-3xl border border-slate-800/90 bg-slate-950/60 shadow-2xl">
-      <div id="sky-empty" class="absolute inset-0 flex items-center justify-center text-sm text-slate-400 px-6 text-center">
-        No wishes in the sky yet. Drop the first sealed note below.
+      <div id="sky-empty" class="absolute inset-0 flex flex-col items-center justify-center px-6 text-center pointer-events-none select-none">
+        <!-- Ambient twinkling stars -->
+        <span class="absolute top-[16%] left-[18%] h-1.5 w-1.5 rounded-full bg-amber-100/80 animate-pulse"></span>
+        <span class="absolute top-[24%] right-[22%] h-1 w-1 rounded-full bg-white/80 animate-pulse" style="animation-delay:0.7s"></span>
+        <span class="absolute bottom-[28%] left-[14%] h-1 w-1 rounded-full bg-amber-200/70 animate-pulse" style="animation-delay:1.2s"></span>
+        <span class="absolute bottom-[24%] right-[16%] h-1.5 w-1.5 rounded-full bg-sky-100/75 animate-pulse" style="animation-delay:0.4s"></span>
+
+        <!-- Soft glow halo -->
+        <div class="relative flex items-center justify-center w-44 h-44 sm:w-52 sm:h-52">
+          <div class="absolute inset-0 rounded-full bg-[radial-gradient(circle,_rgba(251,191,36,0.28)_0%,_rgba(245,158,11,0.08)_50%,_transparent_75%)] blur-xl animate-pulse"></div>
+          <svg viewBox="0 0 240 240" class="relative w-full h-full drop-shadow-[0_14px_28px_rgba(0,0,0,0.45)]" aria-hidden="true">
+            <defs>
+              <linearGradient id="emptyLantern" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#fef08a" />
+                <stop offset="45%" stop-color="#fbbf24" />
+                <stop offset="100%" stop-color="#d97706" />
+              </linearGradient>
+              <radialGradient id="emptyFlame" cx="50%" cy="68%" r="48%">
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95" />
+                <stop offset="55%" stop-color="#fef08a" stop-opacity="0.5" />
+                <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
+              </radialGradient>
+            </defs>
+            <!-- Delicate arc -->
+            <path d="M 38 154 Q 120 42 202 154" fill="none" stroke="rgba(251,191,36,0.24)" stroke-width="1.5" stroke-dasharray="4 7" />
+            <circle cx="52" cy="136" r="2.5" fill="#fde68a" opacity="0.75" />
+            <circle cx="188" cy="136" r="2.5" fill="#fde68a" opacity="0.75" />
+            <!-- Center lantern -->
+            <g>
+              <path d="M 78 96 C 78 52, 162 52, 162 96 L 148 168 C 148 180, 92 180, 92 168 Z" fill="url(#emptyLantern)" />
+              <ellipse cx="120" cy="132" rx="34" ry="42" fill="url(#emptyFlame)" />
+              <path d="M 120 34 L 125 46 L 137 49 L 125 52 L 120 64 L 115 52 L 103 49 L 115 46 Z" fill="#fffbeb" />
+              <ellipse cx="120" cy="170" rx="28" ry="7" fill="#92400e" opacity="0.75" />
+              <rect x="94" y="108" width="52" height="24" rx="12" fill="rgba(120,53,15,0.2)" stroke="rgba(255,251,235,0.55)" stroke-width="1.2" />
+              <text x="120" y="125" text-anchor="middle" font-size="12" font-weight="800" fill="#451a03" letter-spacing="1">2027</text>
+            </g>
+          </svg>
+        </div>
+
+        <p id="sky-empty-text" class="mt-1 text-sm font-medium text-amber-100/90">
+          This sky is waiting for its first wish
+        </p>
+        <p class="mt-0.5 text-xs text-slate-400">
+          Drop a sealed note below to light it up ✨
+        </p>
       </div>
       <div id="sky-layer" class="relative h-full w-full"></div>
 
@@ -328,9 +371,9 @@
       layer.innerHTML = "";
 
       if (!visible.length) {
-        emptyEl.textContent = latestWishes.length
+        document.getElementById("sky-empty-text").textContent = latestWishes.length
           ? "No wishes match your current filter."
-          : "No wishes in the sky yet. Drop the first sealed note below.";
+          : "This sky is waiting for its first wish";
         emptyEl.classList.remove("hidden");
         return;
       }
