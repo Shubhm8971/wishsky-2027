@@ -50,7 +50,8 @@ def get_fernet():
             from cryptography.fernet import Fernet
 
             _fernet = Fernet(WISH_SEAL_KEY.encode("utf-8"))
-        except Exception:
+        except Exception as exc:
+            print(f"[wishsky] Fernet init failed: {exc}", flush=True)
             _fernet_disabled = True
             return None
     return _fernet
@@ -92,7 +93,8 @@ def get_pg_pool():
                 kwargs={"autocommit": True},
                 open=True,
             )
-        except Exception:
+        except Exception as exc:
+            print(f"[wishsky] PG pool init failed: {exc}", flush=True)
             _pg_pool_disabled = True
             return None
     return _pg_pool
