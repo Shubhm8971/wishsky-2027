@@ -33,8 +33,48 @@ RATE_LIMIT_SHARED_DB = os.getenv("WISH_RATE_LIMIT_SHARED_DB", "").strip().lower(
 }
 _wish_rate_buckets: dict[tuple[str, str], deque[float]] = defaultdict(deque)
 
+WISH_SEAL_KEY = os.getenv("WISH_SEAL_KEY", "").strip()
+_fernet = None
+_fernet_disabled = False
+
 _pg_pool = None
 _pg_pool_disabled = False
+
+
+def get_fernet():
+    global _fernet, _fernet_disabled
+    if not WISH_SEAL_KEY or _fernet_disabled:
+        return None
+    if _fernet is None:
+        try:
+            from cryptography.fernet import Fernet
+
+            _fernet = Fernet(WISH_SEAL_KEY.encode("utf-8"))
+        except Exception:
+            _fernet_disabled = True
+            return None
+    return _fernet
+
+
+def seal_wish_message(plaintext: str) -> str:
+    f = get_fernet()
+    if f is None:
+        return plaintext
+    token = f.encrypt(plaintext.encode("utf-8")).decode("utf-8")
+    return f"enc:v1:{token}"
+
+
+def unseal_wish_message(stored: str) -> str:
+    if not stored or not stored.startswith("enc:v1:"):
+        return stored
+    f = get_fernet()
+    if f is None:
+        return stored
+    try:
+        token = stored[len("enc:v1:") :].encode("utf-8")
+        return f.decrypt(token).decode("utf-8")
+    except Exception:
+        return stored
 
 
 def get_pg_pool():
@@ -273,6 +313,7 @@ def health():
         "status": "ok",
         "db": "postgres" if DATABASE_URL else "sqlite",
         "pool": "active" if get_pg_pool() is not None else "direct_or_sqlite",
+        "seal": "fernet" if get_fernet() is not None else "plain_or_disabled",
     }
 
 
@@ -382,7 +423,7 @@ def get_room(slug: str, token: Optional[str] = Query(default=None)):
                             "id": str(r[0]),
                             "sender_name": r[1],
                             "icon_type": r[2],
-                            "message": r[3],
+                            "message": unseal_wish_message(r[3]),
                             "created_at": r[4].isoformat() if hasattr(r[4], "isoformat") else str(r[4]),
                         }
                         for r in rows
@@ -428,7 +469,13 @@ def get_room(slug: str, token: Optional[str] = Query(default=None)):
             )
             rows = cur.fetchall()
             wishes = [
-                {"id": r[0], "sender_name": r[1], "icon_type": r[2], "message": r[3], "created_at": r[4]}
+                {
+                    "id": r[0],
+                    "sender_name": r[1],
+                    "icon_type": r[2],
+                    "message": unseal_wish_message(r[3]),
+                    "created_at": r[4],
+                }
                 for r in rows
             ]
         else:
@@ -469,6 +516,7 @@ def create_wish(slug: str, payload: CreateWishRequest, request: Request):
     message = payload.message.strip()
     if not message:
         raise HTTPException(status_code=400, detail="Message cannot be empty")
+    sealed_message = seal_wish_message(message)
     now_iso = datetime.now(timezone.utc).isoformat()
 
     if DATABASE_URL:
@@ -480,7 +528,7 @@ def create_wish(slug: str, payload: CreateWishRequest, request: Request):
                     raise HTTPException(status_code=404, detail="Room not found")
                 cur.execute(
                     "insert into wishes (room_id, sender_name, icon_type, message) values (%s, %s, %s, %s)",
-                    (room[0], sender, payload.icon_type, message),
+                    (room[0], sender, payload.icon_type, sealed_message),
                 )
     else:
         conn = sqlite3.connect(SQLITE_PATH)
@@ -492,7 +540,7 @@ def create_wish(slug: str, payload: CreateWishRequest, request: Request):
             raise HTTPException(status_code=404, detail="Room not found")
         cur.execute(
             "insert into wishes (id, room_id, sender_name, icon_type, message, created_at) values (?, ?, ?, ?, ?, ?)",
-            (secrets.token_hex(16), room[0], sender, payload.icon_type, message, now_iso),
+            (secrets.token_hex(16), room[0], sender, payload.icon_type, sealed_message, now_iso),
         )
         conn.commit()
         conn.close()
