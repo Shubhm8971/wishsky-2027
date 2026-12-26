@@ -19,12 +19,23 @@
   <style>
     @keyframes floatSky {
       0%, 100% { transform: translate(-50%, -50%) translateY(0px); }
-      50% { transform: translate(-50%, -50%) translateY(-10px); }
+      50% { transform: translate(-50%, -50%) translateY(-8px); }
+    }
+    @keyframes centerHover {
+      0%, 100% { transform: translate(-50%, -50%) translateY(0px); }
+      50% { transform: translate(-50%, -50%) translateY(-6px); }
     }
     .sky-marker {
       position: absolute;
       transform: translate(-50%, -50%);
       animation: floatSky 5s ease-in-out infinite;
+    }
+    .center-lantern {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      animation: centerHover 6s ease-in-out infinite;
     }
   </style>
 </head>
@@ -81,54 +92,50 @@
     </div>
 
     <!-- Interactive sky canvas -->
-    <section id="sky-stage" class="relative h-[420px] sm:h-[470px] w-full overflow-hidden rounded-3xl border border-slate-800/90 bg-slate-950/60 shadow-2xl">
-      <div id="sky-empty" class="absolute inset-0 flex flex-col items-center justify-center px-6 text-center pointer-events-none select-none">
-        <!-- Ambient twinkling stars -->
-        <span class="absolute top-[16%] left-[18%] h-1.5 w-1.5 rounded-full bg-amber-100/80 animate-pulse"></span>
-        <span class="absolute top-[24%] right-[22%] h-1 w-1 rounded-full bg-white/80 animate-pulse" style="animation-delay:0.7s"></span>
-        <span class="absolute bottom-[28%] left-[14%] h-1 w-1 rounded-full bg-amber-200/70 animate-pulse" style="animation-delay:1.2s"></span>
-        <span class="absolute bottom-[24%] right-[16%] h-1.5 w-1.5 rounded-full bg-sky-100/75 animate-pulse" style="animation-delay:0.4s"></span>
+    <section id="sky-stage" class="relative h-[440px] sm:h-[500px] w-full overflow-hidden rounded-3xl border border-slate-800/90 bg-slate-950/60 shadow-2xl">
+      <!-- Ambient stars -->
+      <div class="pointer-events-none absolute inset-0 select-none">
+        <span class="absolute top-[12%] left-[14%] h-1.5 w-1.5 rounded-full bg-amber-100/80 animate-pulse"></span>
+        <span class="absolute top-[20%] right-[16%] h-1 w-1 rounded-full bg-white/80 animate-pulse" style="animation-delay:0.7s"></span>
+        <span class="absolute bottom-[20%] left-[11%] h-1 w-1 rounded-full bg-amber-200/70 animate-pulse" style="animation-delay:1.2s"></span>
+        <span class="absolute bottom-[16%] right-[13%] h-1.5 w-1.5 rounded-full bg-sky-100/75 animate-pulse" style="animation-delay:0.4s"></span>
+      </div>
 
-        <!-- Soft glow halo -->
-        <div class="relative flex items-center justify-center w-44 h-44 sm:w-52 sm:h-52">
-          <div class="absolute inset-0 rounded-full bg-[radial-gradient(circle,_rgba(251,191,36,0.28)_0%,_rgba(245,158,11,0.08)_50%,_transparent_75%)] blur-xl animate-pulse"></div>
-          <svg viewBox="0 0 240 240" class="relative w-full h-full drop-shadow-[0_14px_28px_rgba(0,0,0,0.45)]" aria-hidden="true">
+      <!-- Persistent center 2027 lantern -->
+      <div id="sky-centerpiece" class="center-lantern pointer-events-none select-none z-10 flex flex-col items-center">
+        <div class="relative flex items-center justify-center w-40 h-40 sm:w-48 sm:h-48">
+          <div class="absolute inset-0 rounded-full bg-[radial-gradient(circle,_rgba(251,191,36,0.28)_0%,_rgba(245,158,11,0.08)_55%,_transparent_78%)] blur-xl animate-pulse"></div>
+          <svg viewBox="0 0 240 240" class="relative w-full h-full drop-shadow-[0_14px_28px_rgba(0,0,0,0.5)]" aria-hidden="true">
             <defs>
-              <linearGradient id="emptyLantern" x1="0%" y1="0%" x2="0%" y2="100%">
+              <linearGradient id="centerLantern" x1="0%" y1="0%" x2="0%" y2="100%">
                 <stop offset="0%" stop-color="#fef08a" />
                 <stop offset="45%" stop-color="#fbbf24" />
                 <stop offset="100%" stop-color="#d97706" />
               </linearGradient>
-              <radialGradient id="emptyFlame" cx="50%" cy="68%" r="48%">
+              <radialGradient id="centerFlame" cx="50%" cy="68%" r="48%">
                 <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95" />
                 <stop offset="55%" stop-color="#fef08a" stop-opacity="0.5" />
                 <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
               </radialGradient>
             </defs>
-            <!-- Delicate arc -->
-            <path d="M 38 154 Q 120 42 202 154" fill="none" stroke="rgba(251,191,36,0.24)" stroke-width="1.5" stroke-dasharray="4 7" />
+            <path d="M 38 154 Q 120 42 202 154" fill="none" stroke="rgba(251,191,36,0.22)" stroke-width="1.5" stroke-dasharray="4 7" />
             <circle cx="52" cy="136" r="2.5" fill="#fde68a" opacity="0.75" />
             <circle cx="188" cy="136" r="2.5" fill="#fde68a" opacity="0.75" />
-            <!-- Center lantern -->
-            <g>
-              <path d="M 78 96 C 78 52, 162 52, 162 96 L 148 168 C 148 180, 92 180, 92 168 Z" fill="url(#emptyLantern)" />
-              <ellipse cx="120" cy="132" rx="34" ry="42" fill="url(#emptyFlame)" />
-              <path d="M 120 34 L 125 46 L 137 49 L 125 52 L 120 64 L 115 52 L 103 49 L 115 46 Z" fill="#fffbeb" />
-              <ellipse cx="120" cy="170" rx="28" ry="7" fill="#92400e" opacity="0.75" />
-              <rect x="94" y="108" width="52" height="24" rx="12" fill="rgba(120,53,15,0.2)" stroke="rgba(255,251,235,0.55)" stroke-width="1.2" />
-              <text x="120" y="125" text-anchor="middle" font-size="12" font-weight="800" fill="#451a03" letter-spacing="1">2027</text>
-            </g>
+            <path d="M 78 96 C 78 52, 162 52, 162 96 L 148 168 C 148 180, 92 180, 92 168 Z" fill="url(#centerLantern)" />
+            <ellipse cx="120" cy="132" rx="34" ry="42" fill="url(#centerFlame)" />
+            <path d="M 120 34 L 125 46 L 137 49 L 125 52 L 120 64 L 115 52 L 103 49 L 115 46 Z" fill="#fffbeb" />
+            <ellipse cx="120" cy="170" rx="28" ry="7" fill="#92400e" opacity="0.75" />
+            <rect x="94" y="108" width="52" height="24" rx="12" fill="rgba(120,53,15,0.2)" stroke="rgba(255,251,235,0.55)" stroke-width="1.2" />
+            <text x="120" y="125" text-anchor="middle" font-size="12" font-weight="800" fill="#451a03" letter-spacing="1">2027</text>
           </svg>
         </div>
-
-        <p id="sky-empty-text" class="mt-1 text-sm font-medium text-amber-100/90">
-          This sky is waiting for its first wish
-        </p>
-        <p class="mt-0.5 text-xs text-slate-400">
-          Drop a sealed note below to light it up ✨
+        <p id="sky-empty-caption" class="-mt-2 text-xs font-medium text-amber-100/85">
+          Waiting for the first wish around this lantern
         </p>
       </div>
-      <div id="sky-layer" class="relative h-full w-full"></div>
+
+      <!-- Wishes orbit around the center lantern -->
+      <div id="sky-layer" class="relative z-20 h-full w-full"></div>
 
       <!-- Inspect popover -->
       <div id="wish-popover" class="hidden absolute bottom-4 left-1/2 -translate-x-1/2 z-30 w-[92%] max-w-md rounded-2xl border border-slate-700 bg-slate-900/95 backdrop-blur p-4 shadow-2xl space-y-2">
@@ -232,8 +239,8 @@
         body: "min-h-screen bg-gradient-to-b from-amber-950/60 via-indigo-950 to-slate-950 text-slate-100 p-6 transition-colors duration-500",
         header: "flex flex-wrap items-center justify-between gap-4 border-b border-amber-500/25 pb-4",
         status: "text-sm text-amber-300 mt-1",
-        stage: "relative h-[420px] sm:h-[470px] w-full overflow-hidden rounded-3xl border border-amber-400/30 bg-[radial-gradient(circle_at_top,_rgba(251,191,36,0.12),_rgba(15,23,42,0.88)_65%)] shadow-2xl",
-        marker: "sky-marker group flex flex-col items-center gap-1 rounded-2xl border border-amber-300/35 bg-slate-900/80 px-3 py-2 hover:border-amber-300 hover:scale-105 transition cursor-pointer",
+        stage: "relative h-[440px] sm:h-[500px] w-full overflow-hidden rounded-3xl border border-amber-400/30 bg-[radial-gradient(circle_at_top,_rgba(251,191,36,0.12),_rgba(15,23,42,0.88)_65%)] shadow-2xl",
+        marker: "sky-marker group flex flex-col items-center gap-1 rounded-2xl border border-amber-300/35 bg-slate-900/85 px-3 py-2 hover:border-amber-300 hover:scale-105 transition cursor-pointer",
         name: "text-[11px] font-medium text-amber-200 max-w-[92px] truncate",
         button: "rounded-lg bg-amber-400 text-slate-950 font-semibold px-5 py-2 hover:bg-amber-300 disabled:opacity-60 disabled:cursor-not-allowed",
       },
@@ -241,8 +248,8 @@
         body: "min-h-screen bg-gradient-to-b from-cyan-950/70 via-slate-950 to-black text-slate-100 p-6 transition-colors duration-500",
         header: "flex flex-wrap items-center justify-between gap-4 border-b border-cyan-500/25 pb-4",
         status: "text-sm text-cyan-300 mt-1",
-        stage: "relative h-[420px] sm:h-[470px] w-full overflow-hidden rounded-3xl border border-cyan-400/30 bg-[radial-gradient(circle_at_top,_rgba(34,211,238,0.12),_rgba(2,6,23,0.92)_65%)] shadow-2xl",
-        marker: "sky-marker group flex flex-col items-center gap-1 rounded-2xl border border-cyan-300/35 bg-slate-900/80 px-3 py-2 hover:border-cyan-300 hover:scale-105 transition cursor-pointer",
+        stage: "relative h-[440px] sm:h-[500px] w-full overflow-hidden rounded-3xl border border-cyan-400/30 bg-[radial-gradient(circle_at_top,_rgba(34,211,238,0.12),_rgba(2,6,23,0.92)_65%)] shadow-2xl",
+        marker: "sky-marker group flex flex-col items-center gap-1 rounded-2xl border border-cyan-300/35 bg-slate-900/85 px-3 py-2 hover:border-cyan-300 hover:scale-105 transition cursor-pointer",
         name: "text-[11px] font-medium text-cyan-200 max-w-[92px] truncate",
         button: "rounded-lg bg-cyan-400 text-slate-950 font-semibold px-5 py-2 hover:bg-cyan-300 disabled:opacity-60 disabled:cursor-not-allowed",
       },
@@ -250,8 +257,8 @@
         body: "min-h-screen bg-gradient-to-b from-fuchsia-950/55 via-slate-950 to-black text-slate-100 p-6 transition-colors duration-500",
         header: "flex flex-wrap items-center justify-between gap-4 border-b border-fuchsia-500/25 pb-4",
         status: "text-sm text-fuchsia-300 mt-1",
-        stage: "relative h-[420px] sm:h-[470px] w-full overflow-hidden rounded-3xl border border-fuchsia-400/30 bg-[radial-gradient(circle_at_top,_rgba(232,121,249,0.12),_rgba(9,13,31,0.92)_65%)] shadow-2xl",
-        marker: "sky-marker group flex flex-col items-center gap-1 rounded-2xl border border-fuchsia-300/35 bg-slate-900/80 px-3 py-2 hover:border-fuchsia-300 hover:scale-105 transition cursor-pointer",
+        stage: "relative h-[440px] sm:h-[500px] w-full overflow-hidden rounded-3xl border border-fuchsia-400/30 bg-[radial-gradient(circle_at_top,_rgba(232,121,249,0.12),_rgba(9,13,31,0.92)_65%)] shadow-2xl",
+        marker: "sky-marker group flex flex-col items-center gap-1 rounded-2xl border border-fuchsia-300/35 bg-slate-900/85 px-3 py-2 hover:border-fuchsia-300 hover:scale-105 transition cursor-pointer",
         name: "text-[11px] font-medium text-fuchsia-200 max-w-[92px] truncate",
         button: "rounded-lg bg-fuchsia-400 text-slate-950 font-semibold px-5 py-2 hover:bg-fuchsia-300 disabled:opacity-60 disabled:cursor-not-allowed",
       },
@@ -313,19 +320,28 @@
       return Math.abs(h);
     }
 
+    // Place wishes in rings around the persistent center lantern so it stays unobstructed
     function computeSkyPosition(wish, index, total) {
       const key = String(wish.id || index);
-      const cols = Math.max(2, Math.ceil(Math.sqrt(total * 1.4)));
-      const row = Math.floor(index / cols);
-      const col = index % cols;
-      const rows = Math.max(1, Math.ceil(total / cols));
-      const baseX = ((col + 0.5) / cols) * 82 + 9;
-      const baseY = ((row + 0.5) / rows) * 72 + 14;
-      const jitterX = ((hashCoord(key, 17) % 15) - 7) * 0.55;
-      const jitterY = ((hashCoord(key, 53) % 15) - 7) * 0.55;
+      const ringCapacity = total <= 8 ? total : Math.max(8, Math.ceil(total / 2));
+      const ringIndex = Math.floor(index / ringCapacity);
+      const posInRing = index % ringCapacity;
+      const countInRing = Math.min(ringCapacity, total - ringIndex * ringCapacity);
+
+      const baseAngle = (posInRing / countInRing) * Math.PI * 2 - Math.PI / 2;
+      const jitterAngle = (((hashCoord(key, 19) % 13) - 6) / 13) * 0.22;
+      const angle = baseAngle + jitterAngle;
+
+      const rx = Math.min(41, 25 + ringIndex * 11);
+      const ry = Math.min(37, 23 + ringIndex * 9.5);
+      const jitterR = (((hashCoord(key, 41) % 9) - 4) / 4) * 2.2;
+
+      const left = 50 + Math.cos(angle) * (rx + jitterR);
+      const top = 50 + Math.sin(angle) * (ry + jitterR * 0.7);
+
       return {
-        left: Math.min(90, Math.max(10, baseX + jitterX)).toFixed(1),
-        top: Math.min(84, Math.max(16, baseY + jitterY)).toFixed(1),
+        left: Math.min(91, Math.max(9, left)).toFixed(1),
+        top: Math.min(86, Math.max(14, top)).toFixed(1),
         delay: ((index % 7) * 0.55).toFixed(2),
       };
     }
@@ -365,19 +381,18 @@
     }
 
     function renderSky() {
-      const emptyEl = document.getElementById("sky-empty");
+      const captionEl = document.getElementById("sky-empty-caption");
       const layer = document.getElementById("sky-layer");
       const visible = getFilteredWishes();
       layer.innerHTML = "";
 
       if (!visible.length) {
-        document.getElementById("sky-empty-text").textContent = latestWishes.length
-          ? "No wishes match your current filter."
-          : "This sky is waiting for its first wish";
-        emptyEl.classList.remove("hidden");
-        return;
+        captionEl.textContent = latestWishes.length
+          ? "No wishes match your current filter"
+          : "Waiting for the first wish around this lantern";
+      } else {
+        captionEl.textContent = `${visible.length} around the 2027 lantern`;
       }
-      emptyEl.classList.add("hidden");
 
       visible.forEach((w, idx) => {
         const pos = computeSkyPosition(w, idx, visible.length);
