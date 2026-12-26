@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import os
 import re
 import secrets
@@ -39,6 +41,25 @@ _fernet_disabled = False
 
 _pg_pool = None
 _pg_pool_disabled = False
+
+
+def hash_admin_token(raw_token: str) -> str:
+    return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+
+
+def verify_admin_token(
+    provided_token: Optional[str],
+    token_hash: Optional[str],
+    legacy_token: Optional[str] = None,
+) -> bool:
+    if not provided_token:
+        return False
+    if token_hash:
+        provided_hash = hash_admin_token(provided_token)
+        return hmac.compare_digest(provided_hash, token_hash)
+    if legacy_token:
+        return hmac.compare_digest(provided_token, legacy_token)
+    return False
 
 
 def get_fernet():
@@ -215,10 +236,16 @@ def init_db():
                         slug text unique not null,
                         owner_name text not null,
                         theme text default 'sky-lanterns',
-                        admin_token text not null,
+                        admin_token text,
+                        admin_token_hash text,
                         unlock_at timestamptz default '2027-01-01T00:00:00+05:30',
                         created_at timestamptz default now()
                     );
+                    """
+                )
+                cur.execute(
+                    """
+                    alter table rooms add column if not exists admin_token_hash text;
                     """
                 )
                 cur.execute(
@@ -259,12 +286,16 @@ def init_db():
                 slug text unique not null,
                 owner_name text not null,
                 theme text default 'sky-lanterns',
-                admin_token text not null,
+                admin_token text,
+                admin_token_hash text,
                 unlock_at text not null,
                 created_at text not null
             )
             """
         )
+        cols = {row[1] for row in conn.execute("pragma table_info(rooms)").fetchall()}
+        if "admin_token_hash" not in cols:
+            conn.execute("alter table rooms add column admin_token_hash text")
         conn.execute(
             """
             create table if not exists wishes (
@@ -350,7 +381,8 @@ def room_page(request: Request, slug: str):
 def create_room(payload: CreateRoomRequest):
     clean_name = re.sub(r"[^a-z0-9]", "", payload.owner_name.lower())[:12] or "user"
     slug = f"{clean_name}-{secrets.token_hex(3)}"
-    admin_token = secrets.token_hex(16)
+    raw_token = secrets.token_hex(16)
+    token_hash = hash_admin_token(raw_token)
     unlock_at = "2027-01-01T00:00:00+05:30"
     now_iso = datetime.now(timezone.utc).isoformat()
     owner_clean = re.sub(r"\s+", " ", payload.owner_name.strip())
@@ -360,37 +392,37 @@ def create_room(payload: CreateRoomRequest):
             with conn.cursor() as cur:
                 cur.execute(
                     """
-                    insert into rooms (slug, owner_name, theme, admin_token, unlock_at)
-                    values (%s, %s, %s, %s, %s)
-                    returning slug, owner_name, theme, admin_token, unlock_at
+                    insert into rooms (slug, owner_name, theme, admin_token, admin_token_hash, unlock_at)
+                    values (%s, %s, %s, null, %s, %s)
+                    returning slug, owner_name, theme, unlock_at
                     """,
-                    (slug, owner_clean, payload.theme, admin_token, unlock_at),
+                    (slug, owner_clean, payload.theme, token_hash, unlock_at),
                 )
                 row = cur.fetchone()
-        unlock_out = row[4].isoformat() if hasattr(row[4], "isoformat") else str(row[4])
+        unlock_out = row[3].isoformat() if hasattr(row[3], "isoformat") else str(row[3])
     else:
         room_id = secrets.token_hex(16)
         conn = sqlite3.connect(SQLITE_PATH)
         conn.execute(
             """
-            insert into rooms (id, slug, owner_name, theme, admin_token, unlock_at, created_at)
-            values (?, ?, ?, ?, ?, ?, ?)
+            insert into rooms (id, slug, owner_name, theme, admin_token, admin_token_hash, unlock_at, created_at)
+            values (?, ?, ?, ?, null, ?, ?, ?)
             """,
-            (room_id, slug, owner_clean, payload.theme, admin_token, unlock_at, now_iso),
+            (room_id, slug, owner_clean, payload.theme, token_hash, unlock_at, now_iso),
         )
         conn.commit()
         conn.close()
-        row = (slug, owner_clean, payload.theme, admin_token, unlock_at)
+        row = (slug, owner_clean, payload.theme, unlock_at)
         unlock_out = unlock_at
 
     return {
         "slug": row[0],
         "owner_name": row[1],
         "theme": row[2],
-        "admin_token": row[3],
+        "admin_token": raw_token,
         "unlock_at": unlock_out,
         "share_path": f"/w/{row[0]}",
-        "owner_path": f"/w/{row[0]}?token={row[3]}",
+        "owner_path": f"/w/{row[0]}?token={raw_token}",
     }
 
 
@@ -400,16 +432,16 @@ def get_room(slug: str, token: Optional[str] = Query(default=None)):
         with pg_connection() as conn:
             with conn.cursor() as cur:
                 cur.execute(
-                    "select id, slug, owner_name, theme, admin_token, unlock_at from rooms where slug = %s",
+                    "select id, slug, owner_name, theme, admin_token, admin_token_hash, unlock_at from rooms where slug = %s",
                     (slug,),
                 )
                 room = cur.fetchone()
                 if not room:
                     raise HTTPException(status_code=404, detail="Room not found")
-                room_id, slug, owner_name, theme, admin_token, unlock_at = room
+                room_id, slug, owner_name, theme, admin_token, admin_token_hash, unlock_at = room
                 unlock_str = unlock_at.isoformat() if hasattr(unlock_at, "isoformat") else str(unlock_at)
                 is_unlocked = datetime.now(timezone.utc) >= parse_unlock_dt(unlock_str)
-                is_owner = bool(token and token == admin_token)
+                is_owner = verify_admin_token(token, admin_token_hash, admin_token)
 
                 cur.execute("select count(*) from wishes where room_id = %s", (room_id,))
                 wish_count = int(cur.fetchone()[0])
@@ -449,17 +481,17 @@ def get_room(slug: str, token: Optional[str] = Query(default=None)):
         conn = sqlite3.connect(SQLITE_PATH)
         cur = conn.cursor()
         cur.execute(
-            "select id, slug, owner_name, theme, admin_token, unlock_at from rooms where slug = ?",
+            "select id, slug, owner_name, theme, admin_token, admin_token_hash, unlock_at from rooms where slug = ?",
             (slug,),
         )
         room = cur.fetchone()
         if not room:
             conn.close()
             raise HTTPException(status_code=404, detail="Room not found")
-        room_id, slug, owner_name, theme, admin_token, unlock_at = room
+        room_id, slug, owner_name, theme, admin_token, admin_token_hash, unlock_at = room
         unlock_str = unlock_at.isoformat() if hasattr(unlock_at, "isoformat") else str(unlock_at)
         is_unlocked = datetime.now(timezone.utc) >= parse_unlock_dt(unlock_str)
-        is_owner = bool(token and token == admin_token)
+        is_owner = verify_admin_token(token, admin_token_hash, admin_token)
 
         cur.execute("select count(*) from wishes where room_id = ?", (room_id,))
         wish_count = int(cur.fetchone()[0])
@@ -558,12 +590,15 @@ def delete_wish(slug: str, wish_id: str, token: Optional[str] = Query(default=No
     if DATABASE_URL:
         with pg_connection() as conn:
             with conn.cursor() as cur:
-                cur.execute("select id, admin_token from rooms where slug = %s", (slug,))
+                cur.execute(
+                    "select id, admin_token, admin_token_hash from rooms where slug = %s",
+                    (slug,),
+                )
                 room = cur.fetchone()
                 if not room:
                     raise HTTPException(status_code=404, detail="Room not found")
-                room_id, admin_token = room
-                if token != admin_token:
+                room_id, admin_token, admin_token_hash = room
+                if not verify_admin_token(token, admin_token_hash, admin_token):
                     raise HTTPException(status_code=403, detail="Invalid owner token")
                 cur.execute(
                     "delete from wishes where id::text = %s and room_id = %s returning id",
@@ -575,13 +610,16 @@ def delete_wish(slug: str, wish_id: str, token: Optional[str] = Query(default=No
     else:
         conn = sqlite3.connect(SQLITE_PATH)
         cur = conn.cursor()
-        cur.execute("select id, admin_token from rooms where slug = ?", (slug,))
+        cur.execute(
+            "select id, admin_token, admin_token_hash from rooms where slug = ?",
+            (slug,),
+        )
         room = cur.fetchone()
         if not room:
             conn.close()
             raise HTTPException(status_code=404, detail="Room not found")
-        room_id, admin_token = room
-        if token != admin_token:
+        room_id, admin_token, admin_token_hash = room
+        if not verify_admin_token(token, admin_token_hash, admin_token):
             conn.close()
             raise HTTPException(status_code=403, detail="Invalid owner token")
         cur.execute("delete from wishes where id = ? and room_id = ?", (wish_id, room_id))
