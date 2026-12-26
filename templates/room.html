@@ -16,19 +16,43 @@
   <meta name="twitter:description" content="Drop a sealed New Year wish. Unlocks at 00:00 IST on Jan 1, 2027." />
   <meta name="twitter:image" content="{{ og_image_url }}" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
+    body {
+      font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    }
+
+    .night-grain {
+      background-image:
+        radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 0),
+        radial-gradient(rgba(251, 191, 36, 0.06) 1px, transparent 0);
+      background-size: 84px 84px, 132px 132px;
+      background-position: 0 0, 42px 58px;
+    }
+
+    @keyframes twinkle {
+      0%, 100% { opacity: 0.25; transform: scale(0.85); }
+      50% { opacity: 1; transform: scale(1.2); }
+    }
+    .star-twinkle {
+      animation: twinkle 3.6s ease-in-out infinite;
+    }
+
     @keyframes floatSky {
       0%, 100% { transform: translate(-50%, -50%) translateY(0px); }
       50% { transform: translate(-50%, -50%) translateY(-8px); }
     }
-    @keyframes centerHover {
-      0%, 100% { transform: translate(-50%, -50%) translateY(0px); }
-      50% { transform: translate(-50%, -50%) translateY(-6px); }
-    }
     .sky-marker {
       position: absolute;
       transform: translate(-50%, -50%);
-      animation: floatSky 5s ease-in-out infinite;
+      animation: floatSky 5.2s ease-in-out infinite;
+    }
+
+    @keyframes centerHover {
+      0%, 100% { transform: translate(-50%, -50%) translateY(0px); }
+      50% { transform: translate(-50%, -50%) translateY(-7px); }
     }
     .center-lantern {
       position: absolute;
@@ -37,179 +61,198 @@
       transform: translate(-50%, -50%);
       animation: centerHover 6s ease-in-out infinite;
     }
+
+    @keyframes glowPulse {
+      0%, 100% { opacity: 0.5; transform: scale(1); }
+      50% { opacity: 0.85; transform: scale(1.07); }
+    }
+    .glow-pulse {
+      animation: glowPulse 4.6s ease-in-out infinite;
+    }
   </style>
 </head>
-<body id="page-body" class="min-h-screen bg-gradient-to-b from-indigo-950 via-slate-950 to-black text-slate-100 p-6 transition-colors duration-500">
+<body id="page-body" class="relative min-h-screen overflow-hidden bg-[radial-gradient(ellipse_at_50%_22%,_#1e2554_0%,_#0b1128_55%,_#050712_100%)] text-slate-100 flex flex-col transition-colors duration-500">
   <canvas id="confetti-canvas" class="pointer-events-none fixed inset-0 z-50 hidden"></canvas>
 
-  <div class="max-w-4xl mx-auto space-y-5">
-    <header id="room-header" class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
-      <div>
-        <a href="/" class="text-xs uppercase tracking-widest text-slate-400 hover:text-slate-200">← WishSky 2027</a>
-        <h1 id="heading" class="text-2xl font-bold mt-0.5">Loading...</h1>
-        <p id="status" class="text-sm text-amber-300 mt-1"></p>
-      </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <span id="wish-badge" class="rounded-xl bg-slate-900/90 border border-slate-800 px-3 py-2 text-xs text-amber-300">0 wishes</span>
-        <button id="sound-toggle" type="button" title="Toggle midnight unlock chime" class="rounded-xl bg-slate-900/90 border border-slate-700 px-3 py-2 text-xs text-slate-300 hover:border-amber-400/50 hover:text-amber-200 transition">
-          🔇 Chime: Off
-        </button>
-        <div id="countdown" class="rounded-xl bg-slate-900/90 border border-slate-800 px-4 py-2 font-mono text-sm"></div>
-      </div>
-    </header>
+  <!-- Full-bleed atmospheric texture & twinkling stars -->
+  <div class="pointer-events-none fixed inset-0 night-grain opacity-80"></div>
+  <div class="pointer-events-none fixed inset-0 overflow-hidden select-none">
+    <span class="star-twinkle absolute top-[10%] left-[8%] h-1 w-1 rounded-full bg-amber-100" style="animation-delay:0.2s"></span>
+    <span class="star-twinkle absolute top-[19%] left-[21%] h-1.5 w-1.5 rounded-full bg-white" style="animation-delay:1.1s"></span>
+    <span class="star-twinkle absolute top-[14%] right-[16%] h-1 w-1 rounded-full bg-amber-200" style="animation-delay:0.6s"></span>
+    <span class="star-twinkle absolute top-[28%] right-[8%] h-1.5 w-1.5 rounded-full bg-sky-100" style="animation-delay:1.9s"></span>
+    <span class="star-twinkle absolute top-[44%] left-[6%] h-1 w-1 rounded-full bg-white/80" style="animation-delay:2.4s"></span>
+    <span class="star-twinkle absolute top-[9%] left-[44%] h-1 w-1 rounded-full bg-amber-100/90" style="animation-delay:1.5s"></span>
+    <span class="star-twinkle absolute top-[39%] right-[24%] h-1 w-1 rounded-full bg-white/80" style="animation-delay:0.9s"></span>
+    <span class="star-twinkle absolute bottom-[34%] left-[18%] h-1 w-1 rounded-full bg-amber-200/80" style="animation-delay:1.7s"></span>
+    <span class="star-twinkle absolute bottom-[38%] right-[19%] h-1 w-1 rounded-full bg-rose-200/75" style="animation-delay:0.4s"></span>
+  </div>
 
-    <!-- One-tap Share This Room bar -->
-    <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800/80 bg-slate-900/60 px-4 py-2.5 text-xs">
-      <div class="flex items-center gap-2 min-w-0">
-        <span class="text-slate-400 shrink-0">Share room:</span>
-        <span id="public-room-url" class="truncate font-mono text-slate-300"></span>
+  <!-- Minimal top bar -->
+  <header class="relative z-30 w-full max-w-6xl mx-auto px-5 sm:px-7 pt-5 pb-2 flex items-center justify-between gap-3">
+    <a href="/" class="inline-flex items-center gap-2 font-bold tracking-tight text-slate-100/95 text-sm sm:text-base hover:text-amber-200 transition">
+      <span class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-amber-400/15 border border-amber-300/35 text-amber-300 text-xs shadow-[0_0_18px_rgba(251,191,36,0.25)]">✦</span>
+      <span>WishSky 2027</span>
+    </a>
+
+    <div class="flex items-center gap-2">
+      <div id="countdown" class="rounded-full bg-slate-950/60 backdrop-blur border border-white/10 px-3 py-1 font-mono text-[11px] sm:text-xs text-amber-200/90">
+        --h --m --s
       </div>
-      <div class="flex items-center gap-2 shrink-0">
-        <button id="copy-room-btn" type="button" class="rounded-lg bg-slate-800 px-3 py-1.5 font-medium text-amber-300 hover:bg-slate-700 transition">
-          Copy Link
-        </button>
-        <a id="wa-room-btn" target="_blank" rel="noopener" class="rounded-lg bg-emerald-500/20 border border-emerald-500/40 px-3 py-1.5 font-medium text-emerald-300 hover:bg-emerald-500/30 transition">
-          WhatsApp
-        </a>
-        <a href="/" class="rounded-lg border border-slate-700 px-3 py-1.5 text-slate-300 hover:border-slate-500 hover:text-white transition">
-          Create Yours
-        </a>
-      </div>
+      <button id="sound-toggle" type="button" title="Toggle midnight unlock chime" class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-slate-950/60 backdrop-blur border border-white/15 text-xs text-slate-200 hover:border-amber-300/60 hover:text-amber-200 transition">
+        🔇
+      </button>
+    </div>
+  </header>
+
+  <!-- Centered room title & wish count -->
+  <div class="relative z-30 text-center px-4 pt-1 pb-2">
+    <h1 id="heading" class="text-2xl sm:text-4xl font-extrabold tracking-tight text-white drop-shadow-[0_4px_20px_rgba(0,0,0,0.45)]">
+      Loading...
+    </h1>
+    <div class="mt-1.5 flex items-center justify-center gap-2.5 text-xs sm:text-sm">
+      <span id="wish-badge" class="text-amber-200/90 font-medium">0 wishes</span>
+      <span class="text-white/25">•</span>
+      <span id="status" class="text-slate-300/85">Sealed until Jan 1, 2027</span>
     </div>
 
-    <!-- Owner filter/sort bar (shown once unlocked for owner) -->
-    <div id="owner-controls" class="hidden flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800/90 bg-slate-900/75 px-4 py-2.5 text-xs">
-      <div class="flex flex-wrap items-center gap-1.5">
-        <button type="button" data-sort="oldest" class="sort-btn rounded-lg bg-amber-400 text-slate-950 font-semibold px-2.5 py-1">Oldest</button>
-        <button type="button" data-sort="newest" class="sort-btn rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 px-2.5 py-1">Newest</button>
-        <button type="button" id="anon-filter-btn" class="rounded-lg border border-slate-700 bg-slate-950/70 text-slate-300 hover:border-amber-400/50 px-2.5 py-1">
-          Anonymous only
-        </button>
+    <!-- Owner filter/sort bar (shown cleanly only once unlocked for owner) -->
+    <div id="owner-controls" class="hidden mt-3 inline-flex flex-wrap items-center justify-center gap-1.5 rounded-full border border-white/15 bg-slate-950/65 backdrop-blur-md px-2.5 py-1.5 text-[11px] shadow-xl">
+      <button type="button" data-sort="oldest" class="sort-btn rounded-full bg-amber-400 text-slate-950 font-semibold px-2.5 py-1">Oldest</button>
+      <button type="button" data-sort="newest" class="sort-btn rounded-full text-slate-300 hover:text-white px-2.5 py-1">Newest</button>
+      <button type="button" id="anon-filter-btn" class="rounded-full border border-white/15 text-slate-300 hover:border-amber-300/50 px-2.5 py-1">Anon only</button>
+      <input id="wish-search" type="search" placeholder="Search..." class="w-28 sm:w-36 rounded-full bg-black/40 border border-white/15 px-3 py-1 text-[11px] text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-amber-300/60" />
+    </div>
+  </div>
+
+  <!-- Full-bleed interactive sky stage -->
+  <main id="sky-stage" class="relative z-20 flex-1 w-full max-w-5xl mx-auto min-h-[380px] sm:min-h-[430px] select-none">
+    <!-- Persistent glowing 2027 centerpiece lantern -->
+    <div id="sky-centerpiece" class="center-lantern pointer-events-none z-10 flex flex-col items-center">
+      <div class="relative flex items-center justify-center w-48 h-48 sm:w-60 sm:h-60">
+        <div class="glow-pulse absolute inset-0 rounded-full bg-[radial-gradient(circle,_rgba(251,191,36,0.34)_0%,_rgba(245,158,11,0.12)_50%,_transparent_76%)] blur-2xl"></div>
+        <svg viewBox="0 0 240 240" class="relative w-full h-full drop-shadow-[0_18px_36px_rgba(0,0,0,0.55)]" aria-hidden="true">
+          <defs>
+            <linearGradient id="centerLantern" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#fef08a" />
+              <stop offset="45%" stop-color="#fbbf24" />
+              <stop offset="100%" stop-color="#b45309" />
+            </linearGradient>
+            <radialGradient id="centerFlame" cx="50%" cy="68%" r="48%">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95" />
+              <stop offset="55%" stop-color="#fef08a" stop-opacity="0.55" />
+              <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
+            </radialGradient>
+          </defs>
+          <path d="M 32 152 Q 120 34 208 152" fill="none" stroke="rgba(251,191,36,0.22)" stroke-width="1.4" stroke-dasharray="4 7" />
+          <circle cx="48" cy="134" r="2.5" fill="#fde68a" opacity="0.8" />
+          <circle cx="192" cy="134" r="2.5" fill="#fde68a" opacity="0.8" />
+          <path d="M 76 96 C 76 48, 164 48, 164 96 L 149 170 C 149 184, 91 184, 91 170 Z" fill="url(#centerLantern)" />
+          <ellipse cx="120" cy="134" rx="36" ry="44" fill="url(#centerFlame)" />
+          <path d="M 120 30 L 125.5 44 L 139 48 L 125.5 52 L 120 66 L 114.5 52 L 101 48 L 114.5 44 Z" fill="#fffbeb" />
+          <ellipse cx="120" cy="172" rx="29" ry="7" fill="#78350f" opacity="0.78" />
+          <rect x="92" y="108" width="56" height="26" rx="13" fill="rgba(120,53,15,0.22)" stroke="rgba(255,251,235,0.6)" stroke-width="1.2" />
+          <text x="120" y="126" text-anchor="middle" font-size="13" font-weight="800" fill="#451a03" letter-spacing="1.2">2027</text>
+        </svg>
       </div>
-      <div class="flex items-center gap-2 flex-1 min-w-[180px] max-w-xs justify-end">
-        <input id="wish-search" type="search" placeholder="Search wishes or names..." class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-amber-400/60" />
-      </div>
+      <p id="sky-empty-caption" class="-mt-4 text-xs font-medium text-amber-100/80 drop-shadow">
+        Waiting for the first wish
+      </p>
     </div>
 
-    <!-- Interactive sky canvas -->
-    <section id="sky-stage" class="relative h-[440px] sm:h-[500px] w-full overflow-hidden rounded-3xl border border-slate-800/90 bg-slate-950/60 shadow-2xl">
-      <!-- Ambient stars -->
-      <div class="pointer-events-none absolute inset-0 select-none">
-        <span class="absolute top-[12%] left-[14%] h-1.5 w-1.5 rounded-full bg-amber-100/80 animate-pulse"></span>
-        <span class="absolute top-[20%] right-[16%] h-1 w-1 rounded-full bg-white/80 animate-pulse" style="animation-delay:0.7s"></span>
-        <span class="absolute bottom-[20%] left-[11%] h-1 w-1 rounded-full bg-amber-200/70 animate-pulse" style="animation-delay:1.2s"></span>
-        <span class="absolute bottom-[16%] right-[13%] h-1.5 w-1.5 rounded-full bg-sky-100/75 animate-pulse" style="animation-delay:0.4s"></span>
-      </div>
+    <!-- Wishes orbit directly in the sky around the center lantern -->
+    <div id="sky-layer" class="relative z-20 h-full w-full min-h-[380px] sm:min-h-[430px]"></div>
 
-      <!-- Persistent center 2027 lantern -->
-      <div id="sky-centerpiece" class="center-lantern pointer-events-none select-none z-10 flex flex-col items-center">
-        <div class="relative flex items-center justify-center w-40 h-40 sm:w-48 sm:h-48">
-          <div class="absolute inset-0 rounded-full bg-[radial-gradient(circle,_rgba(251,191,36,0.28)_0%,_rgba(245,158,11,0.08)_55%,_transparent_78%)] blur-xl animate-pulse"></div>
-          <svg viewBox="0 0 240 240" class="relative w-full h-full drop-shadow-[0_14px_28px_rgba(0,0,0,0.5)]" aria-hidden="true">
-            <defs>
-              <linearGradient id="centerLantern" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stop-color="#fef08a" />
-                <stop offset="45%" stop-color="#fbbf24" />
-                <stop offset="100%" stop-color="#d97706" />
-              </linearGradient>
-              <radialGradient id="centerFlame" cx="50%" cy="68%" r="48%">
-                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95" />
-                <stop offset="55%" stop-color="#fef08a" stop-opacity="0.5" />
-                <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
-              </radialGradient>
-            </defs>
-            <path d="M 38 154 Q 120 42 202 154" fill="none" stroke="rgba(251,191,36,0.22)" stroke-width="1.5" stroke-dasharray="4 7" />
-            <circle cx="52" cy="136" r="2.5" fill="#fde68a" opacity="0.75" />
-            <circle cx="188" cy="136" r="2.5" fill="#fde68a" opacity="0.75" />
-            <path d="M 78 96 C 78 52, 162 52, 162 96 L 148 168 C 148 180, 92 180, 92 168 Z" fill="url(#centerLantern)" />
-            <ellipse cx="120" cy="132" rx="34" ry="42" fill="url(#centerFlame)" />
-            <path d="M 120 34 L 125 46 L 137 49 L 125 52 L 120 64 L 115 52 L 103 49 L 115 46 Z" fill="#fffbeb" />
-            <ellipse cx="120" cy="170" rx="28" ry="7" fill="#92400e" opacity="0.75" />
-            <rect x="94" y="108" width="52" height="24" rx="12" fill="rgba(120,53,15,0.2)" stroke="rgba(255,251,235,0.55)" stroke-width="1.2" />
-            <text x="120" y="125" text-anchor="middle" font-size="12" font-weight="800" fill="#451a03" letter-spacing="1">2027</text>
-          </svg>
-        </div>
-        <p id="sky-empty-caption" class="-mt-2 text-xs font-medium text-amber-100/85">
-          Waiting for the first wish around this lantern
-        </p>
-      </div>
-
-      <!-- Wishes orbit around the center lantern -->
-      <div id="sky-layer" class="relative z-20 h-full w-full"></div>
-
-      <!-- Inspect popover -->
-      <div id="wish-popover" class="hidden absolute bottom-4 left-1/2 -translate-x-1/2 z-30 w-[92%] max-w-md rounded-2xl border border-slate-700 bg-slate-900/95 backdrop-blur p-4 shadow-2xl space-y-2">
-        <div class="flex items-center justify-between gap-3">
-          <div class="flex items-center gap-2 min-w-0">
-            <span id="pop-icon" class="text-2xl shrink-0">🏮</span>
-            <div class="min-w-0">
-              <div id="pop-sender" class="text-sm font-semibold text-slate-100 truncate"></div>
-              <div id="pop-time" class="text-[11px] text-slate-400"></div>
-            </div>
-          </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button id="pop-save-card" type="button" class="hidden rounded bg-amber-400/20 border border-amber-400/40 px-2.5 py-1 text-xs text-amber-200 hover:bg-amber-400/30">
-              Save Card
-            </button>
-            <button id="pop-delete" type="button" class="hidden rounded bg-rose-950/90 px-2.5 py-1 text-xs text-rose-300 hover:bg-rose-900">Delete</button>
-            <button id="pop-close" type="button" class="rounded bg-slate-800 px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-700">Close</button>
+    <!-- Inspect popover -->
+    <div id="wish-popover" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-40 w-[92%] max-w-md rounded-2xl border border-white/15 bg-slate-950/90 backdrop-blur-xl p-4 shadow-2xl space-y-2">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span id="pop-icon" class="text-2xl shrink-0">🏮</span>
+          <div class="min-w-0">
+            <div id="pop-sender" class="text-sm font-semibold text-white truncate"></div>
+            <div id="pop-time" class="text-[11px] text-slate-400"></div>
           </div>
         </div>
-        <p id="pop-message" class="text-sm text-slate-200 whitespace-pre-wrap break-words"></p>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="pop-save-card" type="button" class="hidden rounded-full bg-amber-400/20 border border-amber-300/40 px-3 py-1 text-[11px] font-medium text-amber-200 hover:bg-amber-400/30">
+            Save Card
+          </button>
+          <button id="pop-delete" type="button" class="hidden rounded-full bg-rose-500/20 border border-rose-400/35 px-3 py-1 text-[11px] text-rose-200 hover:bg-rose-500/30">Delete</button>
+          <button id="pop-close" type="button" class="rounded-full bg-white/10 px-3 py-1 text-[11px] text-slate-200 hover:bg-white/20">Close</button>
+        </div>
       </div>
-    </section>
+      <p id="pop-message" class="text-sm text-slate-100 leading-relaxed whitespace-pre-wrap break-words"></p>
+    </div>
+  </main>
 
-    <!-- Post-submit confirmation + viral CTA -->
-    <div id="submit-banner" class="hidden flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/40 bg-emerald-950/40 px-4 py-3 text-sm">
-      <div class="text-emerald-200">
-        <span class="font-semibold">Wish sealed for 2027!</span> Want your own WishSky?
-      </div>
-      <div class="flex items-center gap-2">
-        <a href="/" class="rounded-lg bg-emerald-400 px-3.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-300 transition">
-          Create your WishSky →
-        </a>
-        <button id="dismiss-banner" type="button" class="rounded-lg px-2 py-1 text-xs text-emerald-300/80 hover:text-emerald-100">
-          Dismiss
-        </button>
-      </div>
+  <!-- Grounded midnight horizon silhouette -->
+  <div class="pointer-events-none fixed inset-x-0 bottom-0 z-10 h-44 sm:h-52 overflow-hidden">
+    <svg viewBox="0 0 1440 240" preserveAspectRatio="none" class="h-full w-full">
+      <defs>
+        <linearGradient id="horizonGlow" x1="50%" y1="0%" x2="50%" y2="100%">
+          <stop offset="0%" stop-color="rgba(251,191,36,0.22)" />
+          <stop offset="100%" stop-color="rgba(5,8,20,0)" />
+        </linearGradient>
+      </defs>
+      <ellipse cx="720" cy="148" rx="560" ry="82" fill="url(#horizonGlow)" />
+      <path d="M0,126 C220,76 380,158 640,118 C880,82 1080,150 1280,104 C1360,84 1410,98 1440,112 L1440,240 L0,240 Z" fill="rgba(15,23,42,0.62)" />
+      <path d="M0,154 C260,118 480,182 760,148 C1000,118 1220,178 1440,136 L1440,240 L0,240 Z" fill="rgba(9,13,31,0.94)" />
+    </svg>
+  </div>
+
+  <!-- Bottom-anchored primary CTA (clean, Deco My Tree–style) -->
+  <footer class="relative z-30 w-full px-5 pb-6 pt-2 flex flex-col items-center gap-2.5 text-center">
+    <div id="submit-banner" class="hidden inline-flex items-center gap-2 rounded-full border border-emerald-400/40 bg-emerald-950/75 backdrop-blur px-4 py-1.5 text-xs text-emerald-200 shadow-lg">
+      <span>Wish sealed for 2027!</span>
+      <a href="/" class="font-semibold text-emerald-300 underline underline-offset-2">Create yours →</a>
+      <button id="dismiss-banner" type="button" class="ml-1 text-emerald-300/70 hover:text-white">✕</button>
     </div>
 
-    <form id="wish-form" class="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 space-y-3">
-      <h2 class="font-semibold text-lg">Drop a Sealed 2027 Wish</h2>
+    <button id="open-wish-modal" type="button" class="w-full max-w-xs sm:max-w-sm rounded-2xl bg-gradient-to-b from-amber-300 to-amber-400 px-8 py-3.5 text-sm sm:text-base font-bold text-slate-950 shadow-[0_14px_36px_rgba(251,191,36,0.34)] hover:from-amber-200 hover:to-amber-300 hover:-translate-y-0.5 transition">
+      Drop a wish <span aria-hidden="true">→</span>
+    </button>
+
+    <div class="flex items-center justify-center gap-4 text-xs text-slate-300/85">
+      <button id="copy-room-btn" type="button" class="hover:text-amber-200 underline underline-offset-4 decoration-white/25 transition">Share this sky</button>
+      <a id="wa-room-btn" target="_blank" rel="noopener" class="hover:text-emerald-300 underline underline-offset-4 decoration-white/25 transition">WhatsApp</a>
+      <a href="/" class="hover:text-white underline underline-offset-4 decoration-white/25 transition">Create mine</a>
+    </div>
+  </footer>
+
+  <!-- Glass Wish Composer Modal -->
+  <div id="wish-modal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/65 backdrop-blur-sm p-4">
+    <form id="wish-form" class="w-full max-w-md rounded-3xl border border-white/15 bg-slate-950/95 p-5 sm:p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h2 class="font-bold text-lg text-white">Drop a Sealed 2027 Wish</h2>
+        <button id="close-wish-modal" type="button" class="rounded-full bg-white/10 h-8 w-8 text-xs text-slate-200 hover:bg-white/20">✕</button>
+      </div>
+
       <div class="grid sm:grid-cols-2 gap-3">
-        <input id="sender_name" maxlength="30" placeholder="Nickname (or leave Anonymous)" class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm" />
-        <select id="icon_type" class="rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm">
-          <option value="lantern">Lantern</option>
-          <option value="star">Star</option>
-          <option value="sparkle">Sparkle</option>
-          <option value="heart">Heart</option>
+        <input id="sender_name" maxlength="30" placeholder="Your name (or Anonymous)" class="rounded-xl bg-white/5 border border-white/15 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-amber-300/70" />
+        <select id="icon_type" class="rounded-xl bg-slate-900 border border-white/15 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-300/70">
+          <option value="lantern">🏮 Lantern</option>
+          <option value="star">⭐ Star</option>
+          <option value="sparkle">✨ Sparkle</option>
+          <option value="heart">💛 Heart</option>
         </select>
       </div>
 
-      <!-- Quick reaction prompts -->
-      <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
-        <span class="text-[11px] text-slate-400 mr-1">Starter prompts:</span>
-        <button type="button" data-prompt="My favorite memory of 2026 was " class="prompt-chip rounded-full border border-slate-700 bg-slate-950/80 px-2.5 py-1 text-[11px] text-slate-300 hover:border-amber-400/50 hover:text-amber-200 transition">
-          Favorite 2026 memory
-        </button>
-        <button type="button" data-prompt="One thing I hope for you in 2027: " class="prompt-chip rounded-full border border-slate-700 bg-slate-950/80 px-2.5 py-1 text-[11px] text-slate-300 hover:border-amber-400/50 hover:text-amber-200 transition">
-          2027 hope for you
-        </button>
-        <button type="button" data-prompt="Still cheering for you on " class="prompt-chip rounded-full border border-slate-700 bg-slate-950/80 px-2.5 py-1 text-[11px] text-slate-300 hover:border-amber-400/50 hover:text-amber-200 transition">
-          Cheer-on note
-        </button>
-        <button type="button" data-prompt="Inside joke we're taking into 2027: " class="prompt-chip rounded-full border border-slate-700 bg-slate-950/80 px-2.5 py-1 text-[11px] text-slate-300 hover:border-amber-400/50 hover:text-amber-200 transition">
-          Inside joke
-        </button>
+      <!-- Quick starter prompts -->
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button type="button" data-prompt="My favorite memory of 2026 was " class="prompt-chip rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] text-slate-300 hover:border-amber-300/50 hover:text-amber-200 transition">Favorite 2026 memory</button>
+        <button type="button" data-prompt="One thing I hope for you in 2027: " class="prompt-chip rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] text-slate-300 hover:border-amber-300/50 hover:text-amber-200 transition">2027 hope</button>
+        <button type="button" data-prompt="Still cheering for you on " class="prompt-chip rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] text-slate-300 hover:border-amber-300/50 hover:text-amber-200 transition">Cheer-on</button>
+        <button type="button" data-prompt="Inside joke we're taking into 2027: " class="prompt-chip rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] text-slate-300 hover:border-amber-300/50 hover:text-amber-200 transition">Inside joke</button>
       </div>
 
       <div>
-        <textarea id="message" rows="3" maxlength="500" required placeholder="Write your New Year wish (stays sealed until midnight IST)..." class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm"></textarea>
+        <textarea id="message" rows="3" maxlength="500" required placeholder="Write your New Year wish (sealed until midnight IST)..." class="w-full rounded-xl bg-white/5 border border-white/15 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-amber-300/70"></textarea>
         <div class="flex justify-end mt-1">
           <span id="char-count" class="text-xs text-slate-400">0 / 500</span>
         </div>
       </div>
-      <button id="submit-btn" type="submit" class="rounded-lg bg-amber-400 text-slate-950 font-semibold px-5 py-2 hover:bg-amber-300 disabled:opacity-60 disabled:cursor-not-allowed">
+
+      <button id="submit-btn" type="submit" class="w-full rounded-xl bg-amber-400 text-slate-950 font-bold py-3 text-sm hover:bg-amber-300 disabled:opacity-60 disabled:cursor-not-allowed transition">
         Send Sealed Wish
       </button>
     </form>
@@ -222,7 +265,6 @@
     const iconMap = { lantern: "🏮", star: "⭐", sparkle: "✨", heart: "💛" };
 
     const publicUrl = `${location.origin}/w/${encodeURIComponent(slug)}`;
-    document.getElementById("public-room-url").textContent = publicUrl;
     const waText = `Drop a sealed 2027 New Year wish for me! Unlocks at 00:00 IST on Jan 1, 2027: ${publicUrl}`;
     document.getElementById("wa-room-btn").href = `https://wa.me/?text=${encodeURIComponent(waText)}`;
 
@@ -230,37 +272,40 @@
     copyRoomBtn.addEventListener("click", async () => {
       try { await navigator.clipboard.writeText(publicUrl); } catch {}
       const prev = copyRoomBtn.textContent;
-      copyRoomBtn.textContent = "Copied!";
-      setTimeout(() => { copyRoomBtn.textContent = prev; }, 1500);
+      copyRoomBtn.textContent = "Link copied!";
+      setTimeout(() => { copyRoomBtn.textContent = prev; }, 1600);
+    });
+
+    const wishModal = document.getElementById("wish-modal");
+    document.getElementById("open-wish-modal").addEventListener("click", () => {
+      wishModal.classList.remove("hidden");
+      document.getElementById("message").focus();
+    });
+    document.getElementById("close-wish-modal").addEventListener("click", () => {
+      wishModal.classList.add("hidden");
+    });
+    wishModal.addEventListener("click", (e) => {
+      if (e.target === wishModal) wishModal.classList.add("hidden");
     });
 
     const THEMES = {
       "sky-lanterns": {
-        body: "min-h-screen bg-gradient-to-b from-amber-950/60 via-indigo-950 to-slate-950 text-slate-100 p-6 transition-colors duration-500",
-        header: "flex flex-wrap items-center justify-between gap-4 border-b border-amber-500/25 pb-4",
-        status: "text-sm text-amber-300 mt-1",
-        stage: "relative h-[440px] sm:h-[500px] w-full overflow-hidden rounded-3xl border border-amber-400/30 bg-[radial-gradient(circle_at_top,_rgba(251,191,36,0.12),_rgba(15,23,42,0.88)_65%)] shadow-2xl",
-        marker: "sky-marker group flex flex-col items-center gap-1 rounded-2xl border border-amber-300/35 bg-slate-900/85 px-3 py-2 hover:border-amber-300 hover:scale-105 transition cursor-pointer",
-        name: "text-[11px] font-medium text-amber-200 max-w-[92px] truncate",
-        button: "rounded-lg bg-amber-400 text-slate-950 font-semibold px-5 py-2 hover:bg-amber-300 disabled:opacity-60 disabled:cursor-not-allowed",
+        body: "relative min-h-screen overflow-hidden bg-[radial-gradient(ellipse_at_50%_22%,_#2e2246_0%,_#121636_52%,_#060812_100%)] text-slate-100 flex flex-col transition-colors duration-500",
+        pill: "bg-amber-950/80 border-amber-300/40 text-amber-100",
+        glow: "drop-shadow-[0_0_14px_rgba(251,191,36,0.6)]",
+        button: "w-full rounded-xl bg-amber-400 text-slate-950 font-bold py-3 text-sm hover:bg-amber-300 disabled:opacity-60 disabled:cursor-not-allowed transition",
       },
       "time-capsule": {
-        body: "min-h-screen bg-gradient-to-b from-cyan-950/70 via-slate-950 to-black text-slate-100 p-6 transition-colors duration-500",
-        header: "flex flex-wrap items-center justify-between gap-4 border-b border-cyan-500/25 pb-4",
-        status: "text-sm text-cyan-300 mt-1",
-        stage: "relative h-[440px] sm:h-[500px] w-full overflow-hidden rounded-3xl border border-cyan-400/30 bg-[radial-gradient(circle_at_top,_rgba(34,211,238,0.12),_rgba(2,6,23,0.92)_65%)] shadow-2xl",
-        marker: "sky-marker group flex flex-col items-center gap-1 rounded-2xl border border-cyan-300/35 bg-slate-900/85 px-3 py-2 hover:border-cyan-300 hover:scale-105 transition cursor-pointer",
-        name: "text-[11px] font-medium text-cyan-200 max-w-[92px] truncate",
-        button: "rounded-lg bg-cyan-400 text-slate-950 font-semibold px-5 py-2 hover:bg-cyan-300 disabled:opacity-60 disabled:cursor-not-allowed",
+        body: "relative min-h-screen overflow-hidden bg-[radial-gradient(ellipse_at_50%_22%,_#0c3b4f_0%,_#0a1628_55%,_#040711_100%)] text-slate-100 flex flex-col transition-colors duration-500",
+        pill: "bg-cyan-950/80 border-cyan-300/40 text-cyan-100",
+        glow: "drop-shadow-[0_0_14px_rgba(34,211,238,0.6)]",
+        button: "w-full rounded-xl bg-cyan-400 text-slate-950 font-bold py-3 text-sm hover:bg-cyan-300 disabled:opacity-60 disabled:cursor-not-allowed transition",
       },
       "midnight-wall": {
-        body: "min-h-screen bg-gradient-to-b from-fuchsia-950/55 via-slate-950 to-black text-slate-100 p-6 transition-colors duration-500",
-        header: "flex flex-wrap items-center justify-between gap-4 border-b border-fuchsia-500/25 pb-4",
-        status: "text-sm text-fuchsia-300 mt-1",
-        stage: "relative h-[440px] sm:h-[500px] w-full overflow-hidden rounded-3xl border border-fuchsia-400/30 bg-[radial-gradient(circle_at_top,_rgba(232,121,249,0.12),_rgba(9,13,31,0.92)_65%)] shadow-2xl",
-        marker: "sky-marker group flex flex-col items-center gap-1 rounded-2xl border border-fuchsia-300/35 bg-slate-900/85 px-3 py-2 hover:border-fuchsia-300 hover:scale-105 transition cursor-pointer",
-        name: "text-[11px] font-medium text-fuchsia-200 max-w-[92px] truncate",
-        button: "rounded-lg bg-fuchsia-400 text-slate-950 font-semibold px-5 py-2 hover:bg-fuchsia-300 disabled:opacity-60 disabled:cursor-not-allowed",
+        body: "relative min-h-screen overflow-hidden bg-[radial-gradient(ellipse_at_50%_22%,_#3b1847_0%,_#140d2a_55%,_#05040d_100%)] text-slate-100 flex flex-col transition-colors duration-500",
+        pill: "bg-fuchsia-950/80 border-fuchsia-300/40 text-fuchsia-100",
+        glow: "drop-shadow-[0_0_14px_rgba(232,121,249,0.6)]",
+        button: "w-full rounded-xl bg-fuchsia-400 text-slate-950 font-bold py-3 text-sm hover:bg-fuchsia-300 disabled:opacity-60 disabled:cursor-not-allowed transition",
       },
     };
 
@@ -283,7 +328,7 @@
     const soundToggleBtn = document.getElementById("sound-toggle");
     soundToggleBtn.addEventListener("click", () => {
       soundEnabled = !soundEnabled;
-      soundToggleBtn.textContent = soundEnabled ? "🔊 Chime: On" : "🔇 Chime: Off";
+      soundToggleBtn.textContent = soundEnabled ? "🔊" : "🔇";
       if (soundEnabled) playUnlockChime();
     });
 
@@ -320,7 +365,7 @@
       return Math.abs(h);
     }
 
-    // Place wishes in rings around the persistent center lantern so it stays unobstructed
+    // Orbit wishes cleanly around the persistent 2027 lantern
     function computeSkyPosition(wish, index, total) {
       const key = String(wish.id || index);
       const ringCapacity = total <= 8 ? total : Math.max(8, Math.ceil(total / 2));
@@ -329,12 +374,12 @@
       const countInRing = Math.min(ringCapacity, total - ringIndex * ringCapacity);
 
       const baseAngle = (posInRing / countInRing) * Math.PI * 2 - Math.PI / 2;
-      const jitterAngle = (((hashCoord(key, 19) % 13) - 6) / 13) * 0.22;
+      const jitterAngle = (((hashCoord(key, 19) % 13) - 6) / 13) * 0.2;
       const angle = baseAngle + jitterAngle;
 
-      const rx = Math.min(41, 25 + ringIndex * 11);
-      const ry = Math.min(37, 23 + ringIndex * 9.5);
-      const jitterR = (((hashCoord(key, 41) % 9) - 4) / 4) * 2.2;
+      const rx = Math.min(42, 26 + ringIndex * 11);
+      const ry = Math.min(38, 25 + ringIndex * 9);
+      const jitterR = (((hashCoord(key, 41) % 9) - 4) / 4) * 2;
 
       const left = 50 + Math.cos(angle) * (rx + jitterR);
       const top = 50 + Math.sin(angle) * (ry + jitterR * 0.7);
@@ -350,9 +395,6 @@
       const t = THEMES[themeName] || THEMES["sky-lanterns"];
       activeThemeObj = t;
       document.getElementById("page-body").className = t.body;
-      document.getElementById("room-header").className = t.header;
-      document.getElementById("status").className = t.status;
-      document.getElementById("sky-stage").className = t.stage;
       document.getElementById("submit-btn").className = t.button;
       return t;
     }
@@ -388,28 +430,29 @@
 
       if (!visible.length) {
         captionEl.textContent = latestWishes.length
-          ? "No wishes match your current filter"
-          : "Waiting for the first wish around this lantern";
+          ? "No wishes match your filter"
+          : "Waiting for the first wish";
+        captionEl.classList.remove("hidden");
       } else {
-        captionEl.textContent = `${visible.length} around the 2027 lantern`;
+        captionEl.classList.add("hidden");
       }
 
       visible.forEach((w, idx) => {
         const pos = computeSkyPosition(w, idx, visible.length);
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = activeThemeObj.marker;
+        btn.className = "sky-marker group flex flex-col items-center gap-0.5 hover:scale-110 transition cursor-pointer focus:outline-none";
         btn.style.left = `${pos.left}%`;
         btn.style.top = `${pos.top}%`;
         btn.style.animationDelay = `${pos.delay}s`;
         btn.title = w.message ? "Tap to read wish" : "Sealed wish — tap to inspect";
 
         const iconSpan = document.createElement("span");
-        iconSpan.className = "text-2xl leading-none";
+        iconSpan.className = `text-3xl sm:text-4xl leading-none ${activeThemeObj.glow}`;
         iconSpan.textContent = iconMap[w.icon_type] || "🏮";
 
         const nameSpan = document.createElement("span");
-        nameSpan.className = activeThemeObj.name;
+        nameSpan.className = `rounded-full border px-2 py-0.5 text-[10px] sm:text-[11px] font-semibold backdrop-blur-md shadow-md max-w-[92px] truncate ${activeThemeObj.pill}`;
         nameSpan.textContent = w.sender_name || "Anonymous";
 
         btn.append(iconSpan, nameSpan);
@@ -418,7 +461,7 @@
           const del = document.createElement("span");
           del.textContent = "✕";
           del.title = "Remove wish";
-          del.className = "absolute -top-2 -right-2 rounded-full bg-rose-950 border border-rose-500/40 px-1.5 py-0.5 text-[10px] text-rose-200 hover:bg-rose-800";
+          del.className = "absolute -top-1 -right-1 rounded-full bg-rose-950/95 border border-rose-400/50 px-1.5 py-0.5 text-[9px] text-rose-200 hover:bg-rose-800";
           del.addEventListener("click", (ev) => {
             ev.stopPropagation();
             deleteWish(w.id);
@@ -628,10 +671,10 @@
       document.getElementById("wish-badge").textContent = `${wishCount} ${wishWord}`;
 
       document.getElementById("owner-controls").classList.toggle("hidden", !unlockedForOwner);
-      document.getElementById("heading").textContent = `${latestOwnerName}'s 2027 WishSky`;
+      document.getElementById("heading").textContent = `${latestOwnerName}’s sky`;
       document.getElementById("status").textContent = unlockedForOwner
-        ? "Unlocked for owner — tap any wish to read or save a story card."
-        : `Sealed until Jan 1, 2027 00:00 IST • ${wishCount} ${wishWord} in the sky`;
+        ? "Unlocked — tap any ornament to read"
+        : "Sealed until Jan 1, 2027";
 
       renderSky();
 
@@ -648,8 +691,8 @@
         document.querySelectorAll(".sort-btn").forEach((b) => {
           const active = b.dataset.sort === sortMode;
           b.className = active
-            ? "sort-btn rounded-lg bg-amber-400 text-slate-950 font-semibold px-2.5 py-1"
-            : "sort-btn rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 px-2.5 py-1";
+            ? "sort-btn rounded-full bg-amber-400 text-slate-950 font-semibold px-2.5 py-1"
+            : "sort-btn rounded-full text-slate-300 hover:text-white px-2.5 py-1";
         });
         renderSky();
       });
@@ -659,8 +702,8 @@
     anonBtn.addEventListener("click", () => {
       anonOnly = !anonOnly;
       anonBtn.className = anonOnly
-        ? "rounded-lg border border-amber-400 bg-amber-400/20 text-amber-200 font-semibold px-2.5 py-1"
-        : "rounded-lg border border-slate-700 bg-slate-950/70 text-slate-300 hover:border-amber-400/50 px-2.5 py-1";
+        ? "rounded-full border border-amber-300 bg-amber-400/20 text-amber-200 font-semibold px-2.5 py-1"
+        : "rounded-full border border-white/15 text-slate-300 hover:border-amber-300/50 px-2.5 py-1";
       renderSky();
     });
 
@@ -725,6 +768,7 @@
         if (!res.ok) return alert(data.detail || "Could not send wish");
         messageEl.value = "";
         syncCharCount();
+        wishModal.classList.add("hidden");
         submitBanner.classList.remove("hidden");
         await loadRoom();
       } finally {
