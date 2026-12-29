@@ -38,6 +38,7 @@ alter table rooms alter column admin_token drop not null;
 
 Project Structure
 Directory tree
+```
 wishsky-2027/
 ├── templates/
 │   ├── index.html       # Room creator, jumper, recovery drawer & copyable links
@@ -48,3 +49,4 @@ wishsky-2027/
 ├── .gitignore
 ├── main.py              # FastAPI app, DB/pool layer, token hashing, sealing & API routes
 └── requirements.txt
+```
