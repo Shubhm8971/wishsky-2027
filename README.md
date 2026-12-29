@@ -34,6 +34,7 @@ A New Year 2027 wish-collection web app (inspired by Decor My Tree) where friend
 ```sql
 alter table rooms add column if not exists admin_token_hash text;
 alter table rooms alter column admin_token drop not null;
+```
 
 Project Structure
 Directory tree
