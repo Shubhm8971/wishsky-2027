@@ -71,7 +71,7 @@
     }
   </style>
 </head>
-<body id="page-body" class="relative min-h-screen overflow-hidden bg-[radial-gradient(ellipse_at_50%_22%,_#1e2554_0%,_#0b1128_55%,_#050712_100%)] text-slate-100 flex flex-col transition-colors duration-500">
+<body id="page-body" class="relative min-h-[100dvh] overflow-x-hidden overflow-y-auto bg-[radial-gradient(ellipse_at_50%_22%,_#1e2554_0%,_#0b1128_55%,_#050712_100%)] text-slate-100 flex flex-col transition-colors duration-500">
   <canvas id="confetti-canvas" class="pointer-events-none fixed inset-0 z-50 hidden"></canvas>
 
   <!-- Full-bleed atmospheric texture & twinkling stars -->
@@ -89,7 +89,7 @@
   </div>
 
   <!-- Minimal top bar -->
-  <header class="relative z-30 w-full max-w-6xl mx-auto px-5 sm:px-7 pt-5 pb-2 flex items-center justify-between gap-3">
+  <header class="relative z-30 w-full max-w-6xl mx-auto px-5 sm:px-7 pt-5 pb-2 flex items-center justify-between gap-3 shrink-0">
     <a href="/" class="inline-flex items-center gap-2 font-bold tracking-tight text-slate-100/95 text-sm sm:text-base hover:text-amber-200 transition">
       <span class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-amber-400/15 border border-amber-300/35 text-amber-300 text-xs shadow-[0_0_18px_rgba(251,191,36,0.25)]">✦</span>
       <span>WishSky 2027</span>
@@ -106,7 +106,7 @@
   </header>
 
   <!-- Centered room title & wish count -->
-  <div class="relative z-30 text-center px-4 pt-1 pb-2">
+  <div class="relative z-30 text-center px-4 pt-1 pb-2 shrink-0">
     <h1 id="heading" class="text-2xl sm:text-4xl font-extrabold tracking-tight text-white drop-shadow-[0_4px_20px_rgba(0,0,0,0.45)]">
       Loading...
     </h1>
@@ -126,10 +126,10 @@
   </div>
 
   <!-- Full-bleed interactive sky stage -->
-  <main id="sky-stage" class="relative z-20 flex-1 w-full max-w-5xl mx-auto min-h-[380px] sm:min-h-[430px] select-none">
+  <main id="sky-stage" class="relative z-20 flex-1 w-full max-w-5xl mx-auto min-h-[280px] sm:min-h-[430px] select-none">
     <!-- Persistent glowing 2027 centerpiece lantern -->
     <div id="sky-centerpiece" class="center-lantern pointer-events-none z-10 flex flex-col items-center">
-      <div class="relative flex items-center justify-center w-48 h-48 sm:w-60 sm:h-60">
+      <div class="relative flex items-center justify-center w-44 h-44 sm:w-60 sm:h-60">
         <div class="glow-pulse absolute inset-0 rounded-full bg-[radial-gradient(circle,_rgba(251,191,36,0.34)_0%,_rgba(245,158,11,0.12)_50%,_transparent_76%)] blur-2xl"></div>
         <svg viewBox="0 0 240 240" class="relative w-full h-full drop-shadow-[0_18px_36px_rgba(0,0,0,0.55)]" aria-hidden="true">
           <defs>
@@ -161,7 +161,7 @@
     </div>
 
     <!-- Wishes orbit directly in the sky around the center lantern -->
-    <div id="sky-layer" class="relative z-20 h-full w-full min-h-[380px] sm:min-h-[430px]"></div>
+    <div id="sky-layer" class="relative z-20 h-full w-full min-h-[280px] sm:min-h-[430px]"></div>
 
     <!-- Inspect popover -->
     <div id="wish-popover" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-40 w-[92%] max-w-md rounded-2xl border border-white/15 bg-slate-950/90 backdrop-blur-xl p-4 shadow-2xl space-y-2">
@@ -201,7 +201,7 @@
   </div>
 
   <!-- Bottom-anchored primary CTA -->
-  <footer class="relative z-30 w-full px-5 pb-6 pt-2 flex flex-col items-center gap-2.5 text-center">
+  <footer class="relative z-30 w-full px-5 pb-6 pt-2 flex flex-col items-center gap-2.5 text-center shrink-0">
     <div id="submit-banner" class="hidden inline-flex items-center gap-2 rounded-full border border-emerald-400/40 bg-emerald-950/75 backdrop-blur px-4 py-1.5 text-xs text-emerald-200 shadow-lg">
       <span>Wish sealed for 2027!</span>
       <a href="/" class="font-semibold text-emerald-300 underline underline-offset-2">Create yours →</a>
@@ -360,19 +360,19 @@
 
     const THEMES = {
       "sky-lanterns": {
-        body: "relative min-h-screen overflow-hidden bg-[radial-gradient(ellipse_at_50%_22%,_#2e2246_0%,_#121636_52%,_#060812_100%)] text-slate-100 flex flex-col transition-colors duration-500",
+        body: "relative min-h-[100dvh] overflow-x-hidden overflow-y-auto bg-[radial-gradient(ellipse_at_50%_22%,_#2e2246_0%,_#121636_52%,_#060812_100%)] text-slate-100 flex flex-col transition-colors duration-500",
         pill: "bg-amber-950/80 border-amber-300/40 text-amber-100",
         glow: "drop-shadow-[0_0_14px_rgba(251,191,36,0.6)]",
         button: "w-full rounded-xl bg-amber-400 text-slate-950 font-bold py-3 text-sm hover:bg-amber-300 disabled:opacity-60 disabled:cursor-not-allowed transition",
       },
       "time-capsule": {
-        body: "relative min-h-screen overflow-hidden bg-[radial-gradient(ellipse_at_50%_22%,_#0c3b4f_0%,_#0a1628_55%,_#040711_100%)] text-slate-100 flex flex-col transition-colors duration-500",
+        body: "relative min-h-[100dvh] overflow-x-hidden overflow-y-auto bg-[radial-gradient(ellipse_at_50%_22%,_#0c3b4f_0%,_#0a1628_55%,_#040711_100%)] text-slate-100 flex flex-col transition-colors duration-500",
         pill: "bg-cyan-950/80 border-cyan-300/40 text-cyan-100",
         glow: "drop-shadow-[0_0_14px_rgba(34,211,238,0.6)]",
         button: "w-full rounded-xl bg-cyan-400 text-slate-950 font-bold py-3 text-sm hover:bg-cyan-300 disabled:opacity-60 disabled:cursor-not-allowed transition",
       },
       "midnight-wall": {
-        body: "relative min-h-screen overflow-hidden bg-[radial-gradient(ellipse_at_50%_22%,_#3b1847_0%,_#140d2a_55%,_#05040d_100%)] text-slate-100 flex flex-col transition-colors duration-500",
+        body: "relative min-h-[100dvh] overflow-x-hidden overflow-y-auto bg-[radial-gradient(ellipse_at_50%_22%,_#3b1847_0%,_#140d2a_55%,_#05040d_100%)] text-slate-100 flex flex-col transition-colors duration-500",
         pill: "bg-fuchsia-950/80 border-fuchsia-300/40 text-fuchsia-100",
         glow: "drop-shadow-[0_0_14px_rgba(232,121,249,0.6)]",
         button: "w-full rounded-xl bg-fuchsia-400 text-slate-950 font-bold py-3 text-sm hover:bg-fuchsia-300 disabled:opacity-60 disabled:cursor-not-allowed transition",
@@ -706,6 +706,7 @@
 
     async function deleteWish(wishId) {
       if (!token || !wishId) return;
+      if (!confirm("Delete this wish permanently? This cannot be undone.")) return;
       const res = await fetch(
         `/api/rooms/${encodeURIComponent(slug)}/wishes/${encodeURIComponent(wishId)}?token=${encodeURIComponent(token)}`,
         { method: "DELETE" }
