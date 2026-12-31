@@ -256,8 +256,20 @@ def init_db():
                         sender_name text default 'Anonymous',
                         icon_type text default 'lantern',
                         message text not null,
+                        pos_x double precision,
+                        pos_y double precision,
                         created_at timestamptz default now()
                     );
+                    """
+                )
+                cur.execute(
+                    """
+                    alter table wishes add column if not exists pos_x double precision;
+                    """
+                )
+                cur.execute(
+                    """
+                    alter table wishes add column if not exists pos_y double precision;
                     """
                 )
                 cur.execute(
@@ -304,10 +316,17 @@ def init_db():
                 sender_name text default 'Anonymous',
                 icon_type text default 'lantern',
                 message text not null,
+                pos_x real,
+                pos_y real,
                 created_at text not null
             )
             """
         )
+        wish_cols = {row[1] for row in conn.execute("pragma table_info(wishes)").fetchall()}
+        if "pos_x" not in wish_cols:
+            conn.execute("alter table wishes add column pos_x real")
+        if "pos_y" not in wish_cols:
+            conn.execute("alter table wishes add column pos_y real")
         conn.commit()
         conn.close()
 
@@ -321,6 +340,8 @@ class CreateWishRequest(BaseModel):
     sender_name: Optional[str] = Field(default="Anonymous", max_length=30)
     icon_type: Literal["lantern", "star", "sparkle", "heart"] = "lantern"
     message: str = Field(..., min_length=1, max_length=500)
+    pos_x: Optional[float] = Field(default=None, ge=8.0, le=92.0)
+    pos_y: Optional[float] = Field(default=None, ge=14.0, le=86.0)
 
 
 def parse_unlock_dt(value: str) -> datetime:
@@ -448,7 +469,7 @@ def get_room(slug: str, token: Optional[str] = Query(default=None)):
 
                 if is_unlocked and is_owner:
                     cur.execute(
-                        "select id, sender_name, icon_type, message, created_at from wishes where room_id = %s order by created_at asc",
+                        "select id, sender_name, icon_type, message, pos_x, pos_y, created_at from wishes where room_id = %s order by created_at asc",
                         (room_id,),
                     )
                     rows = cur.fetchall()
@@ -458,13 +479,15 @@ def get_room(slug: str, token: Optional[str] = Query(default=None)):
                             "sender_name": r[1],
                             "icon_type": r[2],
                             "message": unseal_wish_message(r[3]),
-                            "created_at": r[4].isoformat() if hasattr(r[4], "isoformat") else str(r[4]),
+                            "pos_x": float(r[4]) if r[4] is not None else None,
+                            "pos_y": float(r[5]) if r[5] is not None else None,
+                            "created_at": r[6].isoformat() if hasattr(r[6], "isoformat") else str(r[6]),
                         }
                         for r in rows
                     ]
                 else:
                     cur.execute(
-                        "select id, sender_name, icon_type, created_at from wishes where room_id = %s order by created_at asc",
+                        "select id, sender_name, icon_type, pos_x, pos_y, created_at from wishes where room_id = %s order by created_at asc",
                         (room_id,),
                     )
                     rows = cur.fetchall()
@@ -473,7 +496,9 @@ def get_room(slug: str, token: Optional[str] = Query(default=None)):
                             "id": str(r[0]),
                             "sender_name": r[1],
                             "icon_type": r[2],
-                            "created_at": r[3].isoformat() if hasattr(r[3], "isoformat") else str(r[3]),
+                            "pos_x": float(r[3]) if r[3] is not None else None,
+                            "pos_y": float(r[4]) if r[4] is not None else None,
+                            "created_at": r[5].isoformat() if hasattr(r[5], "isoformat") else str(r[5]),
                         }
                         for r in rows
                     ]
@@ -498,7 +523,7 @@ def get_room(slug: str, token: Optional[str] = Query(default=None)):
 
         if is_unlocked and is_owner:
             cur.execute(
-                "select id, sender_name, icon_type, message, created_at from wishes where room_id = ? order by created_at asc",
+                "select id, sender_name, icon_type, message, pos_x, pos_y, created_at from wishes where room_id = ? order by created_at asc",
                 (room_id,),
             )
             rows = cur.fetchall()
@@ -508,18 +533,27 @@ def get_room(slug: str, token: Optional[str] = Query(default=None)):
                     "sender_name": r[1],
                     "icon_type": r[2],
                     "message": unseal_wish_message(r[3]),
-                    "created_at": r[4],
+                    "pos_x": float(r[4]) if r[4] is not None else None,
+                    "pos_y": float(r[5]) if r[5] is not None else None,
+                    "created_at": r[6],
                 }
                 for r in rows
             ]
         else:
             cur.execute(
-                "select id, sender_name, icon_type, created_at from wishes where room_id = ? order by created_at asc",
+                "select id, sender_name, icon_type, pos_x, pos_y, created_at from wishes where room_id = ? order by created_at asc",
                 (room_id,),
             )
             rows = cur.fetchall()
             wishes = [
-                {"id": r[0], "sender_name": r[1], "icon_type": r[2], "created_at": r[3]}
+                {
+                    "id": r[0],
+                    "sender_name": r[1],
+                    "icon_type": r[2],
+                    "pos_x": float(r[3]) if r[3] is not None else None,
+                    "pos_y": float(r[4]) if r[4] is not None else None,
+                    "created_at": r[5],
+                }
                 for r in rows
             ]
         conn.close()
@@ -561,8 +595,8 @@ def create_wish(slug: str, payload: CreateWishRequest, request: Request):
                 if not room:
                     raise HTTPException(status_code=404, detail="Room not found")
                 cur.execute(
-                    "insert into wishes (room_id, sender_name, icon_type, message) values (%s, %s, %s, %s)",
-                    (room[0], sender, payload.icon_type, sealed_message),
+                    "insert into wishes (room_id, sender_name, icon_type, message, pos_x, pos_y) values (%s, %s, %s, %s, %s, %s)",
+                    (room[0], sender, payload.icon_type, sealed_message, payload.pos_x, payload.pos_y),
                 )
     else:
         conn = sqlite3.connect(SQLITE_PATH)
@@ -573,8 +607,17 @@ def create_wish(slug: str, payload: CreateWishRequest, request: Request):
             conn.close()
             raise HTTPException(status_code=404, detail="Room not found")
         cur.execute(
-            "insert into wishes (id, room_id, sender_name, icon_type, message, created_at) values (?, ?, ?, ?, ?, ?)",
-            (secrets.token_hex(16), room[0], sender, payload.icon_type, sealed_message, now_iso),
+            "insert into wishes (id, room_id, sender_name, icon_type, message, pos_x, pos_y, created_at) values (?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                secrets.token_hex(16),
+                room[0],
+                sender,
+                payload.icon_type,
+                sealed_message,
+                payload.pos_x,
+                payload.pos_y,
+                now_iso,
+            ),
         )
         conn.commit()
         conn.close()

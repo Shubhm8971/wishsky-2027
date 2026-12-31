@@ -200,7 +200,7 @@
     </svg>
   </div>
 
-  <!-- Bottom-anchored primary CTA (clean, Deco My Tree–style) -->
+  <!-- Bottom-anchored primary CTA -->
   <footer class="relative z-30 w-full px-5 pb-6 pt-2 flex flex-col items-center gap-2.5 text-center">
     <div id="submit-banner" class="hidden inline-flex items-center gap-2 rounded-full border border-emerald-400/40 bg-emerald-950/75 backdrop-blur px-4 py-1.5 text-xs text-emerald-200 shadow-lg">
       <span>Wish sealed for 2027!</span>
@@ -221,7 +221,7 @@
 
   <!-- Glass Wish Composer Modal -->
   <div id="wish-modal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/65 backdrop-blur-sm p-4">
-    <form id="wish-form" class="w-full max-w-md rounded-3xl border border-white/15 bg-slate-950/95 p-5 sm:p-6 space-y-4 shadow-2xl">
+    <form id="wish-form" class="w-full max-w-md rounded-3xl border border-white/15 bg-slate-950/95 p-5 sm:p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto">
       <div class="flex items-center justify-between">
         <h2 class="font-bold text-lg text-white">Drop a Sealed 2027 Wish</h2>
         <button id="close-wish-modal" type="button" class="rounded-full bg-white/10 h-8 w-8 text-xs text-slate-200 hover:bg-white/20">✕</button>
@@ -235,6 +235,25 @@
           <option value="sparkle">✨ Sparkle</option>
           <option value="heart">💛 Heart</option>
         </select>
+      </div>
+
+      <!-- Manual sky position picker -->
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between text-[11px] text-slate-300">
+          <span id="pos-status-text">Tap or drag to place your icon (auto-orbit)</span>
+          <button id="reset-pos-btn" type="button" class="text-amber-300 hover:text-amber-200 underline underline-offset-2">
+            Auto-orbit
+          </button>
+        </div>
+        <div id="pos-picker" class="relative h-32 w-full overflow-hidden rounded-2xl border border-white/15 bg-[radial-gradient(circle_at_50%_50%,_rgba(251,191,36,0.16),_rgba(9,13,31,0.95)_75%)] cursor-crosshair touch-none select-none">
+          <div class="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center opacity-75">
+            <span class="text-xl leading-none">🏮</span>
+            <span class="mt-0.5 rounded bg-amber-400/20 px-1.5 text-[9px] font-bold text-amber-200">2027</span>
+          </div>
+          <div id="pos-marker" class="pointer-events-none absolute left-[74%] top-[34%] -translate-x-1/2 -translate-y-1/2 flex flex-col items-center transition-transform duration-75">
+            <span id="pos-marker-icon" class="text-2xl drop-shadow-[0_0_12px_rgba(251,191,36,0.75)]">🏮</span>
+          </div>
+        </div>
       </div>
 
       <!-- Quick starter prompts -->
@@ -279,6 +298,7 @@
     const wishModal = document.getElementById("wish-modal");
     document.getElementById("open-wish-modal").addEventListener("click", () => {
       wishModal.classList.remove("hidden");
+      syncPickerVisual();
       document.getElementById("message").focus();
     });
     document.getElementById("close-wish-modal").addEventListener("click", () => {
@@ -287,6 +307,56 @@
     wishModal.addEventListener("click", (e) => {
       if (e.target === wishModal) wishModal.classList.add("hidden");
     });
+
+    let pickedPos = { x: 74, y: 34 };
+    let manualPosEnabled = false;
+    const posPicker = document.getElementById("pos-picker");
+    const posMarker = document.getElementById("pos-marker");
+    const posMarkerIcon = document.getElementById("pos-marker-icon");
+    const posStatusText = document.getElementById("pos-status-text");
+    const iconSelectEl = document.getElementById("icon_type");
+
+    function syncPickerVisual() {
+      posMarker.style.left = `${pickedPos.x}%`;
+      posMarker.style.top = `${pickedPos.y}%`;
+      posMarkerIcon.textContent = iconMap[iconSelectEl.value] || "🏮";
+      posStatusText.textContent = manualPosEnabled
+        ? `Custom spot: ${pickedPos.x.toFixed(0)}%, ${pickedPos.y.toFixed(0)}%`
+        : "Tap or drag to place your icon (auto-orbit)";
+    }
+
+    function setPickerFromClientPoint(clientX, clientY) {
+      const rect = posPicker.getBoundingClientRect();
+      const rawX = ((clientX - rect.left) / rect.width) * 100;
+      const rawY = ((clientY - rect.top) / rect.height) * 100;
+      pickedPos = {
+        x: Number(Math.min(92, Math.max(8, rawX)).toFixed(1)),
+        y: Number(Math.min(86, Math.max(14, rawY)).toFixed(1)),
+      };
+      manualPosEnabled = true;
+      syncPickerVisual();
+    }
+
+    let draggingPos = false;
+    posPicker.addEventListener("pointerdown", (e) => {
+      draggingPos = true;
+      posPicker.setPointerCapture(e.pointerId);
+      setPickerFromClientPoint(e.clientX, e.clientY);
+    });
+    posPicker.addEventListener("pointermove", (e) => {
+      if (!draggingPos) return;
+      setPickerFromClientPoint(e.clientX, e.clientY);
+    });
+    posPicker.addEventListener("pointerup", () => { draggingPos = false; });
+    posPicker.addEventListener("pointercancel", () => { draggingPos = false; });
+
+    document.getElementById("reset-pos-btn").addEventListener("click", () => {
+      manualPosEnabled = false;
+      pickedPos = { x: 74, y: 34 };
+      syncPickerVisual();
+    });
+    iconSelectEl.addEventListener("change", syncPickerVisual);
+    syncPickerVisual();
 
     const THEMES = {
       "sky-lanterns": {
@@ -365,8 +435,15 @@
       return Math.abs(h);
     }
 
-    // Orbit wishes cleanly around the persistent 2027 lantern
     function computeSkyPosition(wish, index, total) {
+      if (typeof wish.pos_x === "number" && typeof wish.pos_y === "number") {
+        return {
+          left: Math.min(92, Math.max(8, wish.pos_x)).toFixed(1),
+          top: Math.min(86, Math.max(14, wish.pos_y)).toFixed(1),
+          delay: ((index % 7) * 0.55).toFixed(2),
+        };
+      }
+
       const key = String(wish.id || index);
       const ringCapacity = total <= 8 ? total : Math.max(8, Math.ceil(total / 2));
       const ringIndex = Math.floor(index / ringCapacity);
@@ -760,14 +837,19 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             sender_name: document.getElementById("sender_name").value,
-            icon_type: document.getElementById("icon_type").value,
+            icon_type: iconSelectEl.value,
             message: messageEl.value,
+            pos_x: manualPosEnabled ? pickedPos.x : null,
+            pos_y: manualPosEnabled ? pickedPos.y : null,
           }),
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) return alert(data.detail || "Could not send wish");
         messageEl.value = "";
         syncCharCount();
+        manualPosEnabled = false;
+        pickedPos = { x: 74, y: 34 };
+        syncPickerVisual();
         wishModal.classList.add("hidden");
         submitBanner.classList.remove("hidden");
         await loadRoom();
